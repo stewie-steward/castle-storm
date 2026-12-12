@@ -421,4 +421,11 @@ t('a crowd waiting behind the front line still wears the gate down (1% of their 
   const waiting = es.filter(e => e.wait).length; assert(waiting >= 40, 'waiting ' + waiting);
   const da = 1e6 - a.gate.hp, db = 1e6 - b.gate.hp; assert(db > da * 1.1, 'chip adds damage: ' + da.toFixed(0) + ' -> ' + db.toFixed(0));
 });
+t('the boss half stays half after hunters died and were retrained', () => {
+  const g = mk(); g.gate.hp = g.gate.max = 1e9; build(g, 4, 'B'); build(g, 5, 'A'); g.gold = 99999; for (let i = 0; i < 5; i++) { Sim.act(g, { a: 'u', s: 4 }); Sim.act(g, { a: 'u', s: 5 }); }
+  const half = type => { const l = g.fr.filter(f => f.type === type); return [l.filter(f => f.hunt).length, l.length]; };
+  run(g, 120); for (const ty of ['footman', 'archer']) { const [h, n] = half(ty); assert(n >= 9 && h === Math.ceil(n / 2), ty + ' ' + h + '/' + n); }
+  for (let r = 0; r < 3; r++) { for (const f of g.fr) if (f.hunt) { f.hp = 0; f.dead = true; } run(g, 90); }
+  for (const ty of ['footman', 'archer']) { const [h, n] = half(ty); assert(n >= 7 && Math.abs(h - (n - h)) <= 1, 'after losses ' + ty + ' ' + h + '/' + n); }
+});
 console.log(n + ' checks passed');

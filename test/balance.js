@@ -43,6 +43,7 @@ function run(plan, diff, seed) {
   }
   return { t: g.tick / 60, score: Sim.score(g), kills: g.kills, bosses: g.bossKills, capped: !g.over };
 }
+if (process.env.WAITCHIP != null) Sim.TUNE.waitChip = +process.env.WAITCHIP;
 const N = +process.env.SEEDS || 20, only = process.env.DIFF;
 const seeds = Array.from({ length: N }, (_, i) => (+process.env.SEED0 || 1000) + i);
 for (const diff of only ? [only] : ['easy', 'normal', 'hard']) {

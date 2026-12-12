@@ -121,7 +121,7 @@
       king: { kind: 'king', x: KING_POS.x, y: KING_POS.y, r: 0.45, nx: 6, ny: 9, hp: KING_HP, max: KING_HP, cd: 0 },
       bld: new Array(NB).fill(null),      // { type, id, busy, prog }
       towers: new Array(NT).fill(null),   // { kind:'tower', type, x, y, r, hp, max, cd }
-      fr: [], en: [], fx: [], log: [], bossN: 0, bossKills: 0, hn: { footman: 0, archer: 0 },
+      fr: [], en: [], fx: [], log: [], bossN: 0, bossKills: 0,
     };
   }
   const secs = g => g.tick * DT;
@@ -374,6 +374,8 @@
     }
     return best;
   }
+  // half of each soldier type hunts bosses: a new soldier joins whichever half is smaller right now (hunters die first, so counting live ones keeps it even)
+  function nextHunt(g, ft) { let h = 0, o = 0; for (const f of g.fr) if (f.type === ft) { if (f.hunt) h++; else o++; } return h <= o; }
   function stepFriends(g) {
     // training
     const counts = {};
@@ -390,7 +392,7 @@
         if (b.prog >= F.time) {
           b.busy = false;
           const p = BSLOTS[b.slot];
-          g.fr.push({ id: g.nextId++, type: ft, hunt: (g.hn[ft]++ & 1) === 0, src: b.id, idx: cnt, x: p.x, y: p.y + 0.5, px: p.x, py: p.y + 0.5, r: F.r, hp: F.hp * sm, max: F.hp * sm, m: sm, cd: 0, tgt: null, rt: 0 });
+          g.fr.push({ id: g.nextId++, type: ft, hunt: nextHunt(g, ft), src: b.id, idx: cnt, x: p.x, y: p.y + 0.5, px: p.x, py: p.y + 0.5, r: F.r, hp: F.hp * sm, max: F.hp * sm, m: sm, cd: 0, tgt: null, rt: 0 });
           counts[b.id] = cnt + 1;
         }
       }
