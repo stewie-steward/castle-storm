@@ -615,6 +615,10 @@
       c.fillStyle = '#f59e0b'; c.beginPath(); c.ellipse(x, y - s * .09, s * .26, s * .08, 0, 0, 7); c.fill(); c.fillStyle = '#fde68a'; c.beginPath(); c.ellipse(x - s * .06, y - s * .1, s * .09, s * .03, 0, 0, 7); c.fill();
     } else if (t.type === 'xbow') { c.moveTo(x - s * .3, y - s * .1); c.lineTo(x, y + s * .1); c.lineTo(x + s * .3, y - s * .1); c.moveTo(x, y - s * .3); c.lineTo(x, y + s * .3); c.stroke(); }
     else { c.moveTo(x, y - s * .3); c.lineTo(x, y + s * .3); c.moveTo(x - s * .12, y - s * .15); c.lineTo(x, y - s * .3); c.lineTo(x + s * .12, y - s * .15); c.stroke(); }
+  }
+  // level badge and HP bar of a tower: drawn after the units so wall archers never hide them
+  function drawTowerTop(c, t) {
+    const x = t.x * T, y = t.y * T, s = T * (t.big ? 1.5 : .95);
     pips(c, x, y - s * .55 - T * .02, t.lvl || 1, T);
     if (t.hp < t.max) { const f = t.hp / t.max; c.fillStyle = 'rgba(0,0,0,.6)'; c.fillRect(x - s * .5, y + s * .58, s, T * .1); c.fillStyle = f > .5 ? '#4ade80' : f > .25 ? '#facc15' : '#f87171'; c.fillRect(x - s * .5, y + s * .58, s * f, T * .1); }
   }
@@ -812,6 +816,7 @@
     const all = g.fr.map(u => [u, 'p']).concat(g.en.map(u => [u, 'e'])).sort((a, b) => a[0].y - b[0].y);
     for (const [u, s] of all) drawUnit(c, theme, u, s, t);
     for (const f of g.fx) drawFx(c, f);
+    for (let i = 0; i < S.NT; i++) if (g.towers[i]) drawTowerTop(c, g.towers[i]);
     drawStorm(c, t);
     if (flashT > 0) {
       c.font = '700 ' + Math.floor(T * .45) + 'px system-ui,sans-serif'; c.textAlign = 'center'; c.textBaseline = 'middle';

@@ -4,7 +4,7 @@
   'use strict';
   const DT = 1 / 60;
   const W = 12, H = 18;
-  const VERSION = 'rules 4';
+  const VERSION = 'rules 5';
 
   // ---- map (tile units) ----
   const CASTLE = { x0: 2.5, y0: 5, x1: 9.5, y1: 13 };      // wall centre lines
@@ -103,6 +103,8 @@
   const HEAL = { unit: 5, tower: 4, gate: 10, king: 5 };                 // per second per hut, everywhere on the map
   const KING_ATK = { dmg: 10, cd: 0.7, rng: 1.3 };
   const MAX_ENEMIES = 260;
+  const LADDER = { gap: 2.5, range: 5, max: 8 };            // a docked siege tower is also a ladder: one outside melee enemy climbs in every 2.5 s
+  const WAIT_CHIP = 0.01;                                    // enemies queueing for the gate hit it with 1% of their normal damage
   const CHASE = 2.4;                                         // footmen only leave their post for enemies this close
 
   function mulberry32(a) { return function () { a = (a + 0x6D2B79F5) | 0; let t = Math.imul(a ^ (a >>> 15), 1 | a); t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t; return ((t ^ (t >>> 14)) >>> 0) / 4294967296; }; }
@@ -119,7 +121,7 @@
       king: { kind: 'king', x: KING_POS.x, y: KING_POS.y, r: 0.45, nx: 6, ny: 9, hp: KING_HP, max: KING_HP, cd: 0 },
       bld: new Array(NB).fill(null),      // { type, id, busy, prog }
       towers: new Array(NT).fill(null),   // { kind:'tower', type, x, y, r, hp, max, cd }
-      fr: [], en: [], fx: [], log: [], bossN: 0, bossKills: 0,
+      fr: [], en: [], fx: [], log: [], bossN: 0, bossKills: 0, hn: { footman: 0, archer: 0 },
     };
   }
   const secs = g => g.tick * DT;
@@ -362,6 +364,16 @@
     for (const f of g.fr) if (f.m !== sm) { const k = f.m ? sm / f.m : 1; f.hp *= k; f.max *= k; f.m = sm; }
     for (const t of g.towers) if (t && t.m !== tm) { const k = t.m ? tm / t.m : 1; t.hp *= k; t.max *= k; t.m = tm; }
   }
+  // a boss that has reached the castle (docked, or almost): half of the footmen and archers (f.hunt, alternating at training) go for it
+  function bossAtCastle(g, x, y) {
+    let best = null, bd = 1e9;
+    for (const e of g.en) {
+      if (e.dead || !e.boss) continue;
+      if (!e.docked && dist(e.x, e.y, e.dock.x, e.dock.y) > 3.5) continue;
+      const d = dist(x, y, e.x, e.y); if (d < bd) { bd = d; best = e; }
+    }
+    return best;
+  }
   function stepFriends(g) {
     // training
     const counts = {};
@@ -378,7 +390,7 @@
         if (b.prog >= F.time) {
           b.busy = false;
           const p = BSLOTS[b.slot];
-          g.fr.push({ id: g.nextId++, type: ft, src: b.id, idx: cnt, x: p.x, y: p.y + 0.5, px: p.x, py: p.y + 0.5, r: F.r, hp: F.hp * sm, max: F.hp * sm, m: sm, cd: 0, tgt: null, rt: 0 });
+          g.fr.push({ id: g.nextId++, type: ft, hunt: (g.hn[ft]++ & 1) === 0, src: b.id, idx: cnt, x: p.x, y: p.y + 0.5, px: p.x, py: p.y + 0.5, r: F.r, hp: F.hp * sm, max: F.hp * sm, m: sm, cd: 0, tgt: null, rt: 0 });
           counts[b.id] = cnt + 1;
         }
       }
@@ -396,7 +408,9 @@
         f.rt = 8;
         const rp = rally(g, f);
         let t = null;
-        if (f.type === 'footman') {
+        const boss = f.hunt ? bossAtCastle(g, f.x, f.y) : null;
+        if (f.type === 'footman' && boss) t = boss;                      // the boss half: straight at the boss (no leash)
+        else if (f.type === 'footman') {
           t = nearestEnemy(g, f.x, f.y, 99, true);
           if (!t) {
             // hold the post: only step out for an enemy that is close, and keep a target while it stays close (no ping-pong)
@@ -406,7 +420,7 @@
           if (t && !inCastle(t.x, t.y) && dist(t.x, t.y, rp[0], rp[1]) > 5.5) t = null; // leash
         } else {
           const cur = f.tgt && !f.tgt.dead && dist(f.x, f.y, f.tgt.x, f.tgt.y) < F.rng ? f.tgt : null;   // keep a target in range
-          t = cur || nearestEnemy(g, f.x, f.y, F.rng);
+          t = boss && dist(f.x, f.y, boss.x, boss.y) < F.rng ? boss : cur || nearestEnemy(g, f.x, f.y, F.rng);
         }
         f.tgt = t;
       }
@@ -450,9 +464,20 @@
     for (const f of g.fr) { if (f.dead || (walled && inCastle(f.x, f.y)) || (T.rng === 0 && f.type === 'archer')) continue; const d = dist(e.x, e.y, f.x, f.y); if (d < bd) { bd = d; best = f; } }
     if (T.rng > 0) for (const t of g.towers) { if (!t) continue; const d = dist(e.x, e.y, t.x, t.y); if (d < bd) { bd = d; best = t; } }
     if (best) return best;
+    if (!inCastle(e.x, e.y) && T.rng === 0 && !(cur && cur.kind === 'gate' && e.eng)) { const L = ladderFor(g, e); if (L) return L; }
     if (inCastle(e.x, e.y)) return g.king;       // raiders inside never bother with the gate
     return g.gate.hp > 0 ? g.gate : g.king;
   }
+  // a docked siege tower doubles as a ladder: melee enemies close to it (not busy hitting the gate) gather there, up to LADDER.max of them
+  function ladderFor(g, e) {
+    for (const b of g.en) {
+      if (b.dead || b.type !== 'siege' || !b.docked || dist(e.x, e.y, b.dock.x, b.dock.y) > LADDER.range) continue;
+      let n = 0; for (const o of g.en) if (o.tgt === b) n++;
+      return n < LADDER.max || e.tgt === b ? b : null;
+    }
+    return null;
+  }
+  const deckSpot = D => { const k = 0.55 + WT; return [D.side === 'w' ? 2.5 + k : D.side === 'e' ? 9.5 - k : D.x, D.side === 'n' ? 5 + k : D.y]; };
   const mass = u => u.r * u.r * u.r;
   // Waiting their turn: a melee enemy that is not yet in reach holds still while an enemy that is already hitting
   // the same target (or itself waiting for it) stands right in front of it, unless it is much heavier (then it shoves through).
@@ -483,11 +508,11 @@
       if (e.cd <= 0) { e.cd = T.cd; hurt(g, g.gate, T.dmg * e.pow); fx(g, 'boom', g.gate.x, g.gate.y + 0.5, 0, 0, 0.35); }
       return;
     }
-    e.boardCd -= DT;
+    e.boardCd -= DT; e.ladderCd -= DT;
     if (e.boardCd <= 0 && e.boarded < e.boardMax) {
       e.boarded++; e.boardCd = BOSS.gap;
-      const R = ENEMY.raider, hpMul = 1 + secs(g) / 400, k = 0.55 + WT;
-      const x = D.side === 'w' ? 2.5 + k : D.side === 'e' ? 9.5 - k : D.x, y = D.side === 'n' ? 5 + k : D.y;
+      const R = ENEMY.raider, hpMul = 1 + secs(g) / 400;
+      const [x, y] = deckSpot(D);
       g.en.push({ id: g.nextId++, type: 'raider', x, y, px: x, py: y, r: R.r, hp: R.hp * hpMul, max: R.hp * hpMul, cd: 0.5, tgt: null, rt: 0, lane: 0 });
       fx(g, 'boom', x, y, 0, 0, 0.4);
     }
@@ -510,7 +535,7 @@
     else if (side === 'w') { x = -1.2; y = 6 + q * 5; dock = { x: 2.5 - WT - T.r - 0.05, y }; }
     else { x = W + 1.2; y = 6 + q * 5; dock = { x: 9.5 + WT + T.r + 0.05, y }; }
     dock.side = side;
-    g.en.push({ id: g.nextId++, type: 'siege', boss: true, x, y, px: x, py: y, r: T.r, hp, max: hp, cd: 0, tgt: null, rt: 99, lane: 0, dock, docked: false, boardCd: BOSS.firstGap, boarded: 0, boardMax: 3 + Math.min(n, 4) });
+    g.en.push({ id: g.nextId++, type: 'siege', boss: true, x, y, px: x, py: y, r: T.r, hp, max: hp, cd: 0, tgt: null, rt: 99, lane: 0, dock, docked: false, boardCd: BOSS.firstGap, ladderCd: LADDER.gap, boarded: 0, boardMax: 3 + Math.min(n, 4) });
     return g.en[g.en.length - 1];
   }
   const nextBoss = g => BOSS.first + g.bossN * BOSS.every - secs(g);
@@ -539,12 +564,21 @@
             if ((e.bk = (e.bk | 0) - 1) <= 0) { e.bk = 5; const o = isBlocked(g, e, w[0], w[1]); e.blk = !!o; e.hd = !!o && !!(o.eng || o.hd); }
             if (e.blk) {
               go = false; e.wait = true;
+              if (t.kind === 'gate') hurt(g, t, T.dmg * (T.gateMul || 1) / T.cd * WAIT_CHIP * DT);   // a crowd behind the front line still wears the gate down
               // a queue that ends at an enemy who is hitting the target is fine; waiting 4 s in a queue with no such head is a deadlock: push on for 2 s
               if (e.hd) e.wt = 0; else if ((e.wt = (e.wt | 0) + 1) > 240) { e.wt = 0; e.free = 120; }
             } else e.wt = 0;
           }
         }
         if (go) stepMove(g, e, w[0], w[1], T.spd * (inWood(e.x, e.y) ? WOOD_SLOW : 1), true);
+      }
+      if (canHit && t.boss) {                                   // at its own siege tower: wait for a turn on the ladder, then climb in
+        if (t.ladderCd <= 0) {
+          t.ladderCd = LADDER.gap; const [x, y] = deckSpot(t.dock);
+          e.x = x + ((e.id % 5) - 2) * 0.12; e.y = y + (((e.id >> 2) % 5) - 2) * 0.12; e.px = e.x; e.py = e.y; e.tgt = g.king; e.rt = 10; e.wait = false;
+          fx(g, 'boom', e.x, e.y, 0, 0, 0.4);
+        }
+        continue;
       }
       if (canHit && e.cd <= 0) {
         e.cd = T.cd;
@@ -637,16 +671,16 @@
 
   function score(g) { return Math.floor(secs(g) * SCORE.perSecond) + g.kills * SCORE.perKill + g.bossKills * SCORE.perBoss; }
 
-  // ---- replay code: SC4.<seed36>.<name>.<end tick36>.<difficulty>.<moves> ----
+  // ---- replay code: SC5.<seed36>.<name>.<end tick36>.<difficulty>.<moves> ----
   // moves: "<tick36>:<b|s|u|g><slot36><code>" joined by "_"
   function encodeReplay(g, name) {
     const nm = String(name || 'King').replace(/[^A-Za-z0-9]/g, '').slice(0, 12) || 'King';
     const mv = g.log.map(e => e[0].toString(36) + ':' + e[1] + (e[1] === 'g' ? '' : e[2].toString(36)) + e[3]).join('_');
-    return ['SC4', g.seed.toString(36), nm, g.tick.toString(36), g.difficulty, mv].join('.');
+    return ['SC5', g.seed.toString(36), nm, g.tick.toString(36), g.difficulty, mv].join('.');
   }
   function decodeReplay(code) {
     const p = String(code || '').trim().split('.');
-    if (p.length !== 6 || p[0] !== 'SC4') return null;
+    if (p.length !== 6 || p[0] !== 'SC5') return null;
     const seed = parseInt(p[1], 36), end = parseInt(p[3], 36);
     if (!isFinite(seed) || !isFinite(end) || !DIFFICULTY[p[4]] || !/^[A-Za-z0-9]{1,12}$/.test(p[2])) return null;
     const ev = [];
