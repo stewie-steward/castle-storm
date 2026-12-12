@@ -180,14 +180,14 @@ t('replay code reproduces the game exactly', () => {
   const plan = [[2, 'b', 12, 'a'], [3, 'b', 13, 'a'], [100, 'b', 4, 'B'], [101, 'b', 5, 'A'], [1500, 'b', 15, 'x'], [1600, 'u', 4], [1700, 'u', 12], [2400, 's', 12], [2401, 'b', 12, 'a'], [3000, 'g'], [3600, 'b', 9, 'a'], [3900, 'b', 11, 'a'], [4300, 'u', 5], [4800, 'b', 2, 'F'], [5200, 'u', 15], [5600, 'b', 3, 'R'], [5700, 'b', 6, 'o'], [5800, 'b', 7, 'o'], [5900, 'b', 1, 'T'], [6000, 'g']];
   let i = 0;
   while (!g.over && g.tick < 60 * 600) { while (i < plan.length && plan[i][0] <= g.tick) { const p = plan[i++]; Sim.act(g, p[1] === 'g' ? { a: 'g' } : p[1] === 's' ? { a: 's', s: p[2] } : p[1] === 'u' ? { a: 'u', s: p[2] } : { a: 'b', s: p[2], k: p[3] }); } Sim.tick(g); }
-  const code = Sim.encodeReplay(g, 'Test Name!'); assert(/^SC4\.[0-9a-z]+\.TestName\./.test(code), code);
+  const code = Sim.encodeReplay(g, 'Test Name!'); assert(/^SC5\.[0-9a-z]+\.TestName\./.test(code), code);
   const r = Sim.newReplay(Sim.decodeReplay(code)); while (Sim.replayTick(r));
   assert(g.bossN >= 1 && g.tick > 60 * 120, 'the replayed game reaches the first siege tower (tick ' + g.tick + ')');
   assert.equal(Sim.hash(r.g), Sim.hash(g)); assert.equal(r.g.tick, g.tick); assert.equal(Sim.score(r.g), Sim.score(g));
 });
 t('bad replay codes are rejected', () => {
-  for (const c of ['', 'x', 'SC4.a.b.c.d', 'SC4.zz.Name.10.nightmare.', 'SC4.1.Na.me.10.normal.', 'SC4.1.Name.10.normal.zz', 'CS2.1.Name.10.normal.', 'SC2.1.Name.10.normal.', 'SC1.1.Name.10.normal.']) assert.equal(Sim.decodeReplay(c), null, c);
-  assert(Sim.decodeReplay('SC4.1.Name.10.normal.0:b0B_a:g_b:u2'));
+  for (const c of ['', 'x', 'SC5.a.b.c.d', 'SC5.zz.Name.10.nightmare.', 'SC5.1.Na.me.10.normal.', 'SC5.1.Name.10.normal.zz', 'CS2.1.Name.10.normal.', 'SC2.1.Name.10.normal.', 'SC1.1.Name.10.normal.']) assert.equal(Sim.decodeReplay(c), null, c);
+  assert(Sim.decodeReplay('SC5.1.Name.10.normal.0:b0B_a:g_b:u2'));
 });
 t('score = 10 per second + 5 per kill + 100 per siege tower', () => {
   const g = mk(); run(g, 12); g.kills = 3; assert.equal(Sim.score(g), 120 + 15); g.bossKills = 2; assert.equal(Sim.score(g), 120 + 15 + 200);
@@ -385,5 +385,40 @@ t('an enemy keeps its soldier target instead of flip-flopping with the gate', ()
   run(g, 0.5); const t0 = e.tgt; assert(t0 && t0.kind !== 'gate'); let changes = 0, last = e.tgt;
   for (let i = 0; i < 240; i++) { Sim.tick(g); if (e.tgt !== last) { changes++; last = e.tgt; } if (f.dead || g.fr.indexOf(f) < 0) break; }
   assert(changes <= 2, 'target changed ' + changes + ' times');
+});
+// ---- round 5: boss hunters, siege ladder, gate chip damage ----
+t('half of the footmen and archers go for a boss that has reached the castle, the rest ignore it', () => {
+  const g = mk(); g.king.hp = g.king.max = 1e9; g.gate.hp = g.gate.max = 1e9; build(g, 4, 'B'); build(g, 5, 'A'); g.gold = 99999;
+  for (let i = 0; i < 4; i++) { Sim.act(g, { a: 'u', s: 4 }); Sim.act(g, { a: 'u', s: 5 }); }
+  run(g, 90); const fm = g.fr.filter(f => f.type === 'footman'), ar = g.fr.filter(f => f.type === 'archer'); assert(fm.length >= 8 && ar.length >= 8);
+  assert.equal(fm.filter(f => f.hunt).length, Math.ceil(fm.length / 2)); assert.equal(ar.filter(f => f.hunt).length, Math.ceil(ar.length / 2));
+  const b = Sim.spawnBoss(g, 'w', 'siege'); b.hp = b.max = 1e6; run(g, 40); assert(b.docked, 'docked');
+  for (const f of g.fr) { if (f.type === 'footman') assert(f.tgt === b || !f.hunt, 'hunter footmen on the boss, leash or not'); }
+  const hf = fm.filter(f => f.hunt), nf = fm.filter(f => !f.hunt);
+  assert(hf.some(f => f.tgt === b), 'footmen hunters attack the boss on the west wall'); assert(nf.every(f => f.tgt !== b), 'the other half does not');
+  assert(ar.some(f => f.hunt && f.tgt === b), 'archers in range of the boss shoot it'); assert(ar.every(f => f.hunt || f.tgt !== b));
+  assert(b.hp < 1e6 - 100, 'the boss takes damage from the soldiers');
+});
+t('boss hunters leave raiders to the other half; a boss still rolling in far away is ignored', () => {
+  const g = mk(); build(g, 4, 'B'); run(g, 20); const f = g.fr.find(f => f.hunt); const b = Sim.spawnBoss(g, 'n', 'siege'); run(g, 3);
+  assert(!b.docked && f.tgt !== b, 'not at the castle yet');
+});
+t('a docked siege tower also lets enemies from outside climb in, slowly, and stops when it dies', () => {
+  const g = mk(); g.king.hp = g.king.max = 1e9; g.gate.hp = g.gate.max = 1e9; const b = Sim.spawnBoss(g, 'w', 'siege'); b.hp = b.max = 1e6; b.boardMax = 0; run(g, 40); assert(b.docked);
+  const es = []; for (let i = 0; i < 30; i++) es.push(addEnemy(g, 'grunt', 0.3 + (i % 6) * 0.35, b.y - 2 + Math.floor(i / 6) * 0.8)); for (const e of es) e.hp = e.max = 1e6;
+  run(g, 25); const inside = es.filter(e => Sim.inCastle(e.x, e.y)).length;
+  assert(inside >= 4 && inside <= 25 / Sim.LADDER.gap + 1.01, 'climbed ' + inside); assert.equal(b.hp, 1e6, 'enemies do not hit their own tower');
+  assert(es.filter(e => Sim.inCastle(e.x, e.y)).every(e => e.tgt && e.tgt.kind === 'king' || !Sim.inCastle(e.x, e.y)), 'climbers go for the king');
+  b.hp = 0; b.dead = true; run(g, 0.2); const n0 = es.filter(e => Sim.inCastle(e.x, e.y)).length; run(g, 15); assert.equal(es.filter(e => Sim.inCastle(e.x, e.y)).length, n0, 'no one climbs once the tower is dead');
+});
+t('enemies far from a docked siege tower keep going for the gate; brutes and runners may climb, archers do not', () => {
+  const g = mk(); const b = Sim.spawnBoss(g, 'w', 'siege'); run(g, 40); const far = addEnemy(g, 'grunt', 6, 17), bow = addEnemy(g, 'bow', 1, b.y), near = addEnemy(g, 'brute', 1, b.y + 1);
+  run(g, 1); assert(far.tgt && far.tgt.kind === 'gate'); assert(!bow.tgt || bow.tgt !== b, 'ranged enemies do not climb'); assert(near.tgt === b || Sim.inCastle(near.x, near.y));
+});
+t('a crowd waiting behind the front line still wears the gate down (1% of their damage each)', () => {
+  const setup = chip => { Sim.TUNE.waitChip = chip; const g = mk(); g.gate.hp = g.gate.max = 1e6; const es = []; for (let i = 0; i < 80; i++) es.push(addEnemy(g, 'grunt', 4.3 + g.rng() * 3.4, 14.8 + g.rng() * 4)); run(g, 30); return [g, es]; };
+  const [a] = setup(0), [b, es] = setup(0.01); Sim.TUNE.waitChip = 0.01;
+  const waiting = es.filter(e => e.wait).length; assert(waiting >= 40, 'waiting ' + waiting);
+  const da = 1e6 - a.gate.hp, db = 1e6 - b.gate.hp; assert(db > da * 1.1, 'chip adds damage: ' + da.toFixed(0) + ' -> ' + db.toFixed(0));
 });
 console.log(n + ' checks passed');

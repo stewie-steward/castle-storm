@@ -104,7 +104,7 @@
   const KING_ATK = { dmg: 10, cd: 0.7, rng: 1.3 };
   const MAX_ENEMIES = 260;
   const LADDER = { gap: 2.5, range: 5, max: 8 };            // a docked siege tower is also a ladder: one outside melee enemy climbs in every 2.5 s
-  const WAIT_CHIP = 0.01;                                    // enemies queueing for the gate hit it with 1% of their normal damage
+  const TUNE = { waitChip: 0.01 };                                   // enemies queueing for the gate hit it with 1% of their normal damage
   const CHASE = 2.4;                                         // footmen only leave their post for enemies this close
 
   function mulberry32(a) { return function () { a = (a + 0x6D2B79F5) | 0; let t = Math.imul(a ^ (a >>> 15), 1 | a); t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t; return ((t ^ (t >>> 14)) >>> 0) / 4294967296; }; }
@@ -564,7 +564,7 @@
             if ((e.bk = (e.bk | 0) - 1) <= 0) { e.bk = 5; const o = isBlocked(g, e, w[0], w[1]); e.blk = !!o; e.hd = !!o && !!(o.eng || o.hd); }
             if (e.blk) {
               go = false; e.wait = true;
-              if (t.kind === 'gate') hurt(g, t, T.dmg * (T.gateMul || 1) / T.cd * WAIT_CHIP * DT);   // a crowd behind the front line still wears the gate down
+              if (t.kind === 'gate') hurt(g, t, T.dmg * (T.gateMul || 1) / T.cd * TUNE.waitChip * DT);   // a crowd behind the front line still wears the gate down
               // a queue that ends at an enemy who is hitting the target is fine; waiting 4 s in a queue with no such head is a deadlock: push on for 2 s
               if (e.hd) e.wt = 0; else if ((e.wt = (e.wt | 0) + 1) > 240) { e.wt = 0; e.free = 120; }
             } else e.wt = 0;
@@ -714,6 +714,6 @@
   const rankOf = place => place === 1 ? RANKS[0] : place <= 3 ? RANKS[1] : RANKS[2];
 
   const api = { VERSION, DT, W, H, CASTLE, WT, GATE, KING_POS, WOOD, TUP, BSLOTS, TSLOTS, NB, NT, NS, BIGORDER, MAXLVL, DMG_TABLE, BOSS, capOf, upgCost, baseCost, itemAt, isBig, healMul, nextBoss, spawnBoss, WALLS, GATEBOX, BUILD, BORDER, TOWER, TORDER, FRIEND, ENEMY, EORDER, HEAL, DIFFICULTY, SCORE, START_GOLD, GATE_HP, KING_HP,
-    newGame, tick, act, apply, gateCost, income, towMul, soldMul, score, secs, encodeReplay, decodeReplay, newReplay, replayTick, hash, rankOf, RANKS, mulberry32, inCastle, waypoint, inWood, POSTS, NWALLPOSTS, towerTarget };
+    newGame, tick, act, apply, gateCost, income, towMul, soldMul, score, secs, encodeReplay, decodeReplay, newReplay, replayTick, hash, rankOf, RANKS, mulberry32, inCastle, waypoint, inWood, POSTS, NWALLPOSTS, towerTarget, TUNE, LADDER };
   if (typeof module !== 'undefined' && module.exports) module.exports = api; else root.Sim = api;
 })(typeof self !== 'undefined' ? self : this);
