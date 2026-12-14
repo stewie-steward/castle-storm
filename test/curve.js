@@ -10,7 +10,7 @@ function threat(minute, c) {
   return (0.4 + 0.009 * t) * (1 + t / 400 + c.hp * u * u) * (1 + c.dmg * u * u);
 }
 const base = threat(10, OLD);
-const MARKS = JSON.parse(process.env.MARKS || '{"old":[27.4,30.5],"new":[27.3,26.4,27.5,26.4,26.8,26.0,24.9,24.2],"played":37.5}');
+const MARKS = JSON.parse(process.env.MARKS || '{"old":[27.4,30.5],"new":[27.5,26.4,27.5,26.4,26.8,26.0,26.6,24.9,24.2,23.7],"played":37.5}');
 const W = 760, H = 440, L = 62, R = 20, T = 50, B = 56, pw = W - L - R, ph = H - T - B;
 const X = m => L + m / MAXMIN * pw, lo = 0.1, hi = 150, Y = v => T + ph - (Math.log(v / lo) / Math.log(hi / lo)) * ph;
 const pts = c => { const a = []; for (let m = 0; m <= MAXMIN; m += 0.5) a.push(X(m).toFixed(1) + ',' + Y(Math.max(lo, threat(m, c) / base)).toFixed(1)); return a.join(' '); };

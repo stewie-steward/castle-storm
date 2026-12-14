@@ -670,7 +670,7 @@
   function separate(g) {
     const nf = g.fr.length, n = nf + g.en.length;
     if (n < 2) return;
-    // flat arrays instead of object property reads: same pairs in the same order with the same arithmetic, about 3x faster with 200+ enemies
+    // flat arrays instead of object property reads: same pairs in the same order with the same arithmetic, about 1.75x faster per tick with 250 enemies on the Pi
     const U = new Array(n), X = new Float64Array(n), Y = new Float64Array(n), R = new Float64Array(n), WT_ = new Float64Array(n);
     for (let i = 0; i < n; i++) {
       const a = i < nf ? g.fr[i] : g.en[i - nf]; U[i] = a; X[i] = a.x; Y[i] = a.y; R[i] = a.r; WT_[i] = a.boss ? 1e4 : mass(a) * (a.eng ? 2 : 1);
