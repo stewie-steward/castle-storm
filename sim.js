@@ -4,7 +4,7 @@
   'use strict';
   const DT = 1 / 60;
   const W = 12, H = 18;
-  const VERSION = 'rules 5';
+  const VERSION = 'rules 6';
 
   // ---- map (tile units) ----
   const CASTLE = { x0: 2.5, y0: 5, x1: 9.5, y1: 13 };      // wall centre lines
@@ -79,7 +79,7 @@
   const TOWER = {
     arch: { name: 'Archer tower', code: 'a', tag: 'fast arrows', cost: 60, hp: 160, dmg: 8, cd: 0.8, rng: 4.6, info: 'Fast, light arrows.' },
     oil:  { name: 'Oil cauldron', code: 'o', tag: 'short range', cost: 80, hp: 200, dmg: 14, cd: 1.5, rng: 2.8, splash: 1.0, oil: true, info: 'Pours boiling oil on everything at the wall foot. Short range, hits groups.' },
-    xbow: { name: 'Crossbow', code: 'x', tag: 'heavy bolts', cost: 160, hp: 320, dmg: 40, cd: 2.2, rng: 6.5, big: true, aim: 'far', info: 'Slow, heavy bolts, long range. Shoots the enemy farthest away.' },
+    xbow: { name: 'Crossbow', code: 'x', tag: 'heavy bolts', cost: 160, hp: 320, dmg: 75, cd: 2.2, rng: 6.5, big: true, aim: 'far', info: 'Slow, heavy bolts, long range. Shoots the enemy farthest away.' },
     cata: { name: 'Catapult', code: 'c', tag: 'area damage', cost: 240, hp: 300, dmg: 32, cd: 3.4, rng: 7.5, splash: 1.3, big: true, aim: 'group', info: 'Boulders hit every enemy in a small area. Aims at the biggest group.' },
   };
   const TORDER = ['arch', 'oil'], BIGORDER = ['xbow', 'cata'];
@@ -105,6 +105,14 @@
   const MAX_ENEMIES = 260;
   const LADDER = { gap: 2.5, range: 5, max: 8 };            // a docked siege tower is also a ladder: one outside melee enemy climbs in every 2.5 s
   const TUNE = { waitChip: 0.01 };                                   // enemies queueing for the gate hit it with 1% of their normal damage
+  // The enemy curve. Early game is untouched; after LATE.from seconds every 10 further minutes adds u^2 x this much extra (u = minutes after from / 10),
+  // so a maxed-out castle (whose strength stops growing) is eventually overrun. No special event: the same swarms, just tougher and harder-hitting.
+  const LATE = { from: 600, hp: 0.8, dmg: 0.5, budget: 0 };
+  const lateU = g => { const t = g.tick * DT; return t > LATE.from ? (t - LATE.from) / 600 : 0; };
+  const hpScale = g => { const u = lateU(g); return 1 + g.tick * DT / 400 + LATE.hp * u * u; };
+  const dmgScale = g => { const u = lateU(g); return 1 + LATE.dmg * u * u; };
+  const FRONT = 2 / 3;                                       // share of swarms that arrive from the south (gate side)
+  const ENGAGE = 1.6;                                        // boss hunters fight any enemy this close on their way (attack-move)
   const CHASE = 2.4;                                         // footmen only leave their post for enemies this close
 
   function mulberry32(a) { return function () { a = (a + 0x6D2B79F5) | 0; let t = Math.imul(a ^ (a >>> 15), 1 | a); t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t; return ((t ^ (t >>> 14)) >>> 0) / 4294967296; }; }
@@ -230,12 +238,20 @@
     }
     return t0 < t1;
   }
+  const CBOX = { x0: CASTLE.x0 - WT - 0.3, y0: CASTLE.y0 - WT - 0.3, x1: CASTLE.x1 + WT + 0.3, y1: CASTLE.y1 + WT + 0.3 };
   const CORNERS = [[NAVR.x0, NAVR.y0], [NAVR.x1, NAVR.y0], [NAVR.x0, NAVR.y1], [NAVR.x1, NAVR.y1]];
   // next waypoint for a unit at (px,py) that wants to reach (tx,ty); castle walls and gate are routed around/through
   function waypoint(g, px, py, tx, ty, enemy) {
     const pin = inCastle(px, py), tin = inCastle(tx, ty);
     const gateOpenFor = !enemy || g.gate.hp <= 0;
-    if (pin && !tin) { if (py < 13 - WT && !(Math.abs(px - 6) < 0.5 && py > GY_IN - 0.1)) return [6, GY_IN]; return [tx, ty]; }
+    if (py > 13 - WT - 0.05 && py < 13 + WT + 0.05 && Math.abs(px - 6) < 0.85) {   // standing in the gate gap: leave it straight, whichever way the target lies
+      if (tin) return [6, GY_IN]; if (ty > 13 + WT || Math.abs(tx - 6) > 0.8 || ty < 13 - WT) return [6, 13 + WT + 0.4];
+    }
+    if (pin && !tin) {
+      // inside the castle, target outside: through the gate gap (go to the mouth, then straight out), never in a line through the wall
+      if (Math.abs(px - 6) < 0.5 && py > GY_IN - 0.1) return [6, 13 + WT + 0.35];
+      return [6, GY_IN];
+    }
     if (!pin && tin) {
       if (!gateOpenFor) return [6, GY_OUT];
       if (py > 13 + WT + 0.05 && Math.abs(px - 6) < 0.7) return [6, GY_IN];
@@ -245,8 +261,11 @@
     if (pin && tin) return [tx, ty];
     if (!segHitsRect(px, py, tx, ty, NAVR)) return [tx, ty];
     let best = null, bc = Infinity;
+    // a unit standing in the free ring between the wall and the detour rectangle: every corner segment 'hits' the rectangle it starts in, so skip that test
+    const inRing = px > NAVR.x0 + 0.02 && px < NAVR.x1 - 0.02 && py > NAVR.y0 + 0.02 && py < NAVR.y1 - 0.02;
+    if (inRing && !segHitsRect(px, py, tx, ty, CBOX)) return [tx, ty];     // nothing in the way: just go
     for (const c of CORNERS) {
-      if (segHitsRect(px, py, c[0], c[1], NAVR)) continue;
+      if (!inRing && segHitsRect(px, py, c[0], c[1], NAVR)) continue;
       const cost = dist(px, py, c[0], c[1]) + dist(c[0], c[1], tx, ty) + (segHitsRect(c[0], c[1], tx, ty, NAVR) ? 12 : 0);
       if (cost < bc) { bc = cost; best = c; }
     }
@@ -284,11 +303,13 @@
     g.budget -= n * T.cost;
     const r = g.rng(), q = g.rng();
     let px, py;
-    if (r < 0.4) { px = q * W; py = -0.8; } else if (r < 0.6) { px = -0.8; py = q * 12; } else if (r < 0.8) { px = W + 0.8; py = q * 12; } else { px = q * W; py = H + 0.8; }
-    const hpMul = 1 + secs(g) / 400;
+    if (r < FRONT) { px = q * W; py = H + 0.8; }                                   // a siege comes mostly from the front (the gate side): 2/3 of all swarms
+    else if (r < FRONT + (1 - FRONT) / 3) { px = q * W; py = -0.8; }                // the rest is shared by the back and the two flanks
+    else if (r < FRONT + (1 - FRONT) * 2 / 3) { px = -0.8; py = q * 12; } else { px = W + 0.8; py = q * 12; }
+    const hpMul = hpScale(g), dm = dmgScale(g);
     for (let i = 0; i < n; i++) {
       const x = px + (g.rng() - 0.5) * 1.6, y = py + (g.rng() - 0.5) * 1.6;
-      g.en.push({ id: g.nextId++, type, x, y, px: x, py: y, r: T.r, hp: T.hp * hpMul, max: T.hp * hpMul, cd: g.rng() * T.cd, tgt: null, rt: i % 9, lane: (g.rng() - 0.5) * 1.2 });
+      g.en.push({ id: g.nextId++, type, x, y, px: x, py: y, r: T.r, hp: T.hp * hpMul, max: T.hp * hpMul, dm, cd: g.rng() * T.cd, tgt: null, rt: i % 9, lane: (g.rng() - 0.5) * 1.2 });
     }
   }
 
@@ -411,7 +432,13 @@
         const rp = rally(g, f);
         let t = null;
         const boss = f.hunt ? bossAtCastle(g, f.x, f.y) : null;
-        if (f.type === 'footman' && boss) t = boss;                      // the boss half: straight at the boss (no leash)
+        if (f.type === 'footman' && boss) {                             // the boss half attack-moves to the boss (no leash): enemies on the way get fought first
+          const inC = inCastle(f.x, f.y);
+          const keep = f.tgt && !f.tgt.dead && !f.tgt.boss && inCastle(f.tgt.x, f.tgt.y) === inC && dist(f.x, f.y, f.tgt.x, f.tgt.y) < ENGAGE + 0.6 ? f.tgt : null;
+          let en = keep, bd = ENGAGE;
+          if (!en) for (const e of g.en) { if (e.dead || e.boss || inCastle(e.x, e.y) !== inC) continue; const d = dist(f.x, f.y, e.x, e.y); if (d < bd) { bd = d; en = e; } }
+          t = en || boss;
+        }
         else if (f.type === 'footman') {
           t = nearestEnemy(g, f.x, f.y, 99, true);
           if (!t) {
@@ -507,15 +534,15 @@
     if (d > 0.06) { e.docked = false; stepMove(g, e, D.x, D.y, T.spd * (inWood(e.x, e.y) ? WOOD_SLOW : 1), true); return; }
     e.docked = true;
     if (T.ram) {
-      if (e.cd <= 0) { e.cd = T.cd; hurt(g, g.gate, T.dmg * e.pow); fx(g, 'boom', g.gate.x, g.gate.y + 0.5, 0, 0, 0.35); }
+      if (e.cd <= 0) { e.cd = T.cd; hurt(g, g.gate, T.dmg * e.pow * (e.dm || 1)); fx(g, 'boom', g.gate.x, g.gate.y + 0.5, 0, 0, 0.35); }
       return;
     }
     e.boardCd -= DT; e.ladderCd -= DT;
     if (e.boardCd <= 0 && e.boarded < e.boardMax) {
       e.boarded++; e.boardCd = BOSS.gap;
-      const R = ENEMY.raider, hpMul = 1 + secs(g) / 400;
+      const R = ENEMY.raider, hpMul = hpScale(g);
       const [x, y] = deckSpot(D);
-      g.en.push({ id: g.nextId++, type: 'raider', x, y, px: x, py: y, r: R.r, hp: R.hp * hpMul, max: R.hp * hpMul, cd: 0.5, tgt: null, rt: 0, lane: 0 });
+      g.en.push({ id: g.nextId++, type: 'raider', x, y, px: x, py: y, r: R.r, hp: R.hp * hpMul, max: R.hp * hpMul, dm: dmgScale(g), cd: 0.5, tgt: null, rt: 0, lane: 0 });
       fx(g, 'boom', x, y, 0, 0, 0.4);
     }
   }
@@ -524,14 +551,14 @@
     const n = g.bossN++, q = g.rng(), r = g.rng(), k = g.rng();
     if (!kind) kind = k < 0.5 ? 'siege' : 'ram';
     const T = ENEMY[kind];
-    const hp = T.hp * (1 + 0.3 * n) * (1 + secs(g) / 400);
+    const hp = T.hp * (1 + 0.3 * n) * hpScale(g);
     g.lastBoss = kind;
     if (kind === 'ram') {
       const x = 4.8 + q * 2.4, y = H + 1.2, dock = { x: 6, y: 13 + WT + T.r + 0.05, side: 's' };   // docks with its head against the gate
-      g.en.push({ id: g.nextId++, type: 'ram', boss: true, x, y, px: x, py: y, r: T.r, hp, max: hp, cd: 1, tgt: null, rt: 99, lane: 0, dock, docked: false, pow: 1 + 0.1 * Math.min(n, 6) });
+      g.en.push({ id: g.nextId++, type: 'ram', boss: true, x, y, px: x, py: y, r: T.r, hp, max: hp, dm: dmgScale(g), cd: 1, tgt: null, rt: 99, lane: 0, dock, docked: false, pow: 1 + 0.1 * Math.min(n, 6) });
       return g.en[g.en.length - 1];
     }
-    if (!side) side = r < 0.4 ? 'n' : r < 0.7 ? 'w' : 'e';
+    if (!side) side = r < 0.2 ? 'n' : r < 0.6 ? 'w' : 'e';   // mostly the flanks, which are nearer the front
     let x, y, dock;
     if (side === 'n') { x = 3.8 + q * 4.4; y = -1.2; dock = { x, y: 5 - WT - T.r - 0.05 }; }
     else if (side === 'w') { x = -1.2; y = 6 + q * 5; dock = { x: 2.5 - WT - T.r - 0.05, y }; }
@@ -566,7 +593,7 @@
             if ((e.bk = (e.bk | 0) - 1) <= 0) { e.bk = 5; const o = isBlocked(g, e, w[0], w[1]); e.blk = !!o; e.hd = !!o && !!(o.eng || o.hd); }
             if (e.blk) {
               go = false; e.wait = true;
-              if (t.kind === 'gate') hurt(g, t, T.dmg * (T.gateMul || 1) / T.cd * TUNE.waitChip * DT);   // a crowd behind the front line still wears the gate down
+              if (t.kind === 'gate') hurt(g, t, T.dmg * (e.dm || 1) * (T.gateMul || 1) / T.cd * TUNE.waitChip * DT);   // a crowd behind the front line still wears the gate down
               // a queue that ends at an enemy who is hitting the target is fine; waiting 4 s in a queue with no such head is a deadlock: push on for 2 s
               if (e.hd) e.wt = 0; else if ((e.wt = (e.wt | 0) + 1) > 240) { e.wt = 0; e.free = 120; }
             } else e.wt = 0;
@@ -584,7 +611,7 @@
       }
       if (canHit && e.cd <= 0) {
         e.cd = T.cd;
-        let dmg = T.dmg; if (t.kind === 'gate' && T.gateMul) dmg *= T.gateMul;
+        let dmg = T.dmg * (e.dm || 1); if (t.kind === 'gate' && T.gateMul) dmg *= T.gateMul;
         hurt(g, t, dmg);
         if (T.rng > 0) fx(g, 'earrow', e.x, e.y, t.x, t.y);
         if (g.over) return;
@@ -630,21 +657,26 @@
   // A unit that is in reach of its target and hitting it counts double (queueing units do not shove it off its spot).
   function separate(g) {
     const nf = g.fr.length, n = nf + g.en.length;
+    if (n < 2) return;
+    // flat arrays instead of object property reads: same pairs in the same order with the same arithmetic, about 3x faster with 200+ enemies
+    const U = new Array(n), X = new Float64Array(n), Y = new Float64Array(n), R = new Float64Array(n), WT_ = new Float64Array(n);
     for (let i = 0; i < n; i++) {
-      const a = i < nf ? g.fr[i] : g.en[i - nf];
-      const wa = a.boss ? 1e4 : mass(a) * (a.eng ? 2 : 1);
+      const a = i < nf ? g.fr[i] : g.en[i - nf]; U[i] = a; X[i] = a.x; Y[i] = a.y; R[i] = a.r; WT_[i] = a.boss ? 1e4 : mass(a) * (a.eng ? 2 : 1);
+    }
+    for (let i = 0; i < n; i++) {
+      const wa = WT_[i], ra = R[i];
       for (let j = i + 1; j < n; j++) {
-        const b = j < nf ? g.fr[j] : g.en[j - nf];
-        const dx = b.x - a.x; if (dx > 1 || dx < -1) continue;
-        const dy = b.y - a.y; if (dy > 1 || dy < -1) continue;
-        const min = (a.r + b.r) * 0.95, d2 = dx * dx + dy * dy;
+        const dx = X[j] - X[i]; if (dx > 1 || dx < -1) continue;
+        const dy = Y[j] - Y[i]; if (dy > 1 || dy < -1) continue;
+        const min = (ra + R[j]) * 0.95, d2 = dx * dx + dy * dy;
         if (d2 >= min * min) continue;
-        const wb = b.boss ? 1e4 : mass(b) * (b.eng ? 2 : 1);
+        const wb = WT_[j];
         const d = Math.sqrt(d2) || 0.001, push = min - d, pa = push * wb / (wa + wb), pb = push - pa;
         const nx = d2 < 1e-8 ? 1 : dx / d, ny = d2 < 1e-8 ? 0 : dy / d;
-        a.x -= nx * pa; a.y -= ny * pa; b.x += nx * pb; b.y += ny * pb;
+        X[i] -= nx * pa; Y[i] -= ny * pa; X[j] += nx * pb; Y[j] += ny * pb;
       }
     }
+    for (let i = 0; i < n; i++) { U[i].x = X[i]; U[i].y = Y[i]; }
   }
 
   function tick(g) {
@@ -654,7 +686,7 @@
     g.gold += income(g) * DT;
     // enemies come in swarms without a break: spend a budget that grows over time
     if (!g.noSpawn) {
-      g.budget += (0.4 + 0.009 * secs(g)) * DIFFICULTY[g.difficulty] * DT;
+      { const u = lateU(g); g.budget += (0.4 + 0.009 * secs(g)) * (1 + LATE.budget * u * u) * DIFFICULTY[g.difficulty] * DT; }
       if (g.tick % 60 === 0) { if (nextBoss(g) <= 0) spawnBoss(g); spawnWave(g); }
     }
     stepTowers(g);
@@ -673,16 +705,16 @@
 
   function score(g) { return Math.floor(secs(g) * SCORE.perSecond) + g.kills * SCORE.perKill + g.bossKills * SCORE.perBoss; }
 
-  // ---- replay code: SC5.<seed36>.<name>.<end tick36>.<difficulty>.<moves> ----
+  // ---- replay code: SC6.<seed36>.<name>.<end tick36>.<difficulty>.<moves> ----
   // moves: "<tick36>:<b|s|u|g><slot36><code>" joined by "_"
   function encodeReplay(g, name) {
     const nm = String(name || 'King').replace(/[^A-Za-z0-9]/g, '').slice(0, 12) || 'King';
     const mv = g.log.map(e => e[0].toString(36) + ':' + e[1] + (e[1] === 'g' ? '' : e[2].toString(36)) + e[3]).join('_');
-    return ['SC5', g.seed.toString(36), nm, g.tick.toString(36), g.difficulty, mv].join('.');
+    return ['SC6', g.seed.toString(36), nm, g.tick.toString(36), g.difficulty, mv].join('.');
   }
   function decodeReplay(code) {
     const p = String(code || '').trim().split('.');
-    if (p.length !== 6 || p[0] !== 'SC5') return null;
+    if (p.length !== 6 || p[0] !== 'SC6') return null;
     const seed = parseInt(p[1], 36), end = parseInt(p[3], 36);
     if (!isFinite(seed) || !isFinite(end) || !DIFFICULTY[p[4]] || !/^[A-Za-z0-9]{1,12}$/.test(p[2])) return null;
     const ev = [];
@@ -716,6 +748,6 @@
   const rankOf = place => place === 1 ? RANKS[0] : place <= 3 ? RANKS[1] : RANKS[2];
 
   const api = { VERSION, DT, W, H, CASTLE, WT, GATE, KING_POS, WOOD, TUP, BSLOTS, TSLOTS, NB, NT, NS, BIGORDER, MAXLVL, DMG_TABLE, BOSS, capOf, upgCost, baseCost, itemAt, isBig, healMul, nextBoss, spawnBoss, WALLS, GATEBOX, BUILD, BORDER, TOWER, TORDER, FRIEND, ENEMY, EORDER, HEAL, DIFFICULTY, SCORE, START_GOLD, GATE_HP, KING_HP,
-    newGame, tick, act, apply, gateCost, income, towMul, soldMul, score, secs, encodeReplay, decodeReplay, newReplay, replayTick, hash, rankOf, RANKS, mulberry32, inCastle, waypoint, inWood, POSTS, NWALLPOSTS, towerTarget, TUNE, LADDER };
+    newGame, tick, act, apply, gateCost, income, towMul, soldMul, score, secs, encodeReplay, decodeReplay, newReplay, replayTick, hash, rankOf, RANKS, mulberry32, inCastle, waypoint, inWood, POSTS, NWALLPOSTS, towerTarget, TUNE, LADDER, LATE, FRONT, hpScale, dmgScale };
   if (typeof module !== 'undefined' && module.exports) module.exports = api; else root.Sim = api;
 })(typeof self !== 'undefined' ? self : this);

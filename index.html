@@ -110,7 +110,7 @@
   <div class="card"><div class="top"><span>Theme</span></div><div class="seg two" id="themeSeg"></div><small>Medieval: stone walls, English castle. Samurai: wooden walls, Japanese castle. Remembered on this device.</small></div>
   <div class="card"><div class="top"><span>Difficulty (swarm size)</span><b id="diffV">100%</b></div><div class="seg" id="diffSeg"></div><small>Applies to the next game. Scores are tagged with it.</small></div>
   <div class="card"><div class="top"><label for="nameIn">Name</label></div><input id="nameIn" type="text" maxlength="12" value="King" autocomplete="off" autocapitalize="words" spellcheck="false"><small>Shown on the leaderboard and in replay codes (letters and digits).</small></div>
-  <div class="card"><div class="top"><span>Replay</span></div><button class="mini" id="rLoadBtn">Load replay</button><div id="rLoad" style="display:none"><textarea id="rCode" placeholder="Paste a replay code (SC5.&hellip;)" autocomplete="off" spellcheck="false"></textarea><div id="err"></div><div class="cardbtns"><button class="mini" id="rGo">Watch</button></div></div></div>
+  <div class="card"><div class="top"><span>Replay</span></div><button class="mini" id="rLoadBtn">Load replay</button><div id="rLoad" style="display:none"><textarea id="rCode" placeholder="Paste a replay code (SC6.&hellip;)" autocomplete="off" spellcheck="false"></textarea><div id="err"></div><div class="cardbtns"><button class="mini" id="rGo">Watch</button></div></div></div>
   <div class="card"><div class="top"><span>New game</span></div><button class="mini" id="restart">Restart now</button><small>Abandons the running game (it is not scored).</small></div>
   <div class="card"><div class="top"><span>Device info</span></div><button class="mini" id="infoBtn">Show</button><div id="info" style="display:none"></div><small>For bug reports: screenshot this if the layout looks wrong.</small></div>
   <button class="go" id="resume">Resume game</button>
@@ -194,13 +194,15 @@
   // ---------- leaderboard ----------
   let board = []; const BOARD_MAX = 20;
   try { const raw = JSON.parse(localStorage.getItem('stormcastle-board') || '[]'); board = Array.isArray(raw) ? raw.filter(r => r && typeof r.score === 'number' && typeof r.id === 'number') : [];
-    for (const r of board) if (r.code && !/^SC5\./.test(r.code)) r.code = null; /* codes from earlier rules cannot be replayed */ } catch (e) { board = []; }
+    for (const r of board) if (r.code && !/^SC6\./.test(r.code)) r.code = null; /* codes from earlier rules cannot be replayed */ } catch (e) { board = []; }
   const trimBoard = () => { if (board.length > BOARD_MAX) board = board.sort((a, b) => b.score - a.score).slice(0, BOARD_MAX); };
   trimBoard();
   const saveBoard = () => { try { localStorage.setItem('stormcastle-board', JSON.stringify(board)); } catch (e) {} };
   const esc = t => String(t).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
   const COPY_ICON = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"><rect x="8" y="8" width="12" height="13" rx="2"/><path d="M16 8V5a2 2 0 0 0-2-2H6a2 2 0 0 0-2 2v10a2 2 0 0 0 2 2h2"/></svg>';
   const CHECK_ICON = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12.5l4.5 4.5L19 7"/></svg>';
+  // every number shown to the player is a whole number (hp is a float in the rules, e.g. 880.0000000000001)
+  const hpN = v => v <= 0 ? 0 : Math.max(1, Math.round(v - 1e-6));
   const fmt = s => Math.floor(s / 60) + ':' + String(Math.floor(s % 60)).padStart(2, '0');
   function copyTo(txt, done) {
     try { if (navigator.clipboard && navigator.clipboard.writeText) { navigator.clipboard.writeText(txt).then(done, fb); return; } } catch (e) {}
@@ -330,7 +332,7 @@
     }
     if (sel === 'gate') {
       const c = S.gateCost(g);
-      const t = document.createElement('div'); t.className = 'ttl'; t.innerHTML = '<span>Gate<small id="php">' + Math.ceil(g.gate.hp) + ' / ' + g.gate.max + ' HP</small></span>';
+      const t = document.createElement('div'); t.className = 'ttl'; t.innerHTML = '<span>Gate<small id="php">' + hpN(g.gate.hp) + ' / ' + Math.round(g.gate.max) + ' HP</small></span>';
       panel.appendChild(t);
       const row = document.createElement('div'); row.className = 'row';
       if (c == null) row.appendChild(btn('<b>Gate is in perfect shape</b>', 'poor', () => {}));
@@ -351,13 +353,13 @@
       if (!isB) { const h = document.createElement('div'); h.className = 'hint s'; h.textContent = big ? 'Corner tower: big defenses with long range.' : 'Small wall slot: archers shoot far, oil cauldrons scald everything at the wall foot (short range). Big defenses go into the four corner towers.'; panel.appendChild(h); }
     } else {
       const d = isB ? S.BUILD[item.type] : S.TOWER[item.type], lvl = item.lvl || 1, maxed = lvl >= S.MAXLVL;
-      const t = document.createElement('div'); t.className = 'ttl'; t.innerHTML = '<span>' + d.name + '<small>Level ' + lvl + ' / ' + S.MAXLVL + '</small>' + (isB ? '' : '<small id="php">' + Math.ceil(item.hp) + ' / ' + item.max + ' HP</small>') + '</span>';
+      const t = document.createElement('div'); t.className = 'ttl'; t.innerHTML = '<span>' + d.name + '<small>Level ' + lvl + ' / ' + S.MAXLVL + '</small>' + (isB ? '' : '<small id="php">' + hpN(item.hp) + ' / ' + Math.round(item.max) + ' HP</small>') + '</span>';
       panel.appendChild(t);
       const h = document.createElement('div'); h.className = 'hint s';
       let extra = '';
       if (item.type === 'barracks') extra = ' Up to ' + S.capOf('footman', lvl) + ' footmen.'; else if (item.type === 'archery') extra = ' Up to ' + S.capOf('archer', lvl) + ' archers.';
-      else if (item.type === 'farm') extra = ' Now ' + (1.2 + 0.5 * (lvl - 1)).toFixed(1) + ' gold/s.'; else if (item.type === 'tavern') extra = ' Now +' + Math.round((0.2 + 0.1 * (lvl - 1)) * 100) + '% soldier damage and HP.'; else if (item.type === 'armory') extra = ' Now +' + Math.round((0.2 + 0.1 * (lvl - 1)) * 100) + '% tower damage and HP.'; else if (item.type === 'hut') extra = ' Now ' + Math.round(S.healMul(item) * 100) + '% healing.';
-      else if (!isB) extra = ' Damage x' + S.DMG_TABLE[lvl - 1].toFixed(1) + '.';
+      else if (item.type === 'farm') extra = ' Now ' + Math.round(1.2 + 0.5 * (lvl - 1)) + ' gold/s.'; else if (item.type === 'tavern') extra = ' Now +' + Math.round((0.2 + 0.1 * (lvl - 1)) * 100) + '% soldier damage and HP.'; else if (item.type === 'armory') extra = ' Now +' + Math.round((0.2 + 0.1 * (lvl - 1)) * 100) + '% tower damage and HP.'; else if (item.type === 'hut') extra = ' Now ' + Math.round(S.healMul(item) * 100) + '% healing.';
+      else if (!isB) extra = ' Damage +' + Math.round((S.DMG_TABLE[lvl - 1] - 1) * 100) + '%.';
       h.textContent = d.info + extra; panel.appendChild(h);
       const row = document.createElement('div'); row.className = 'row';
       const uc = S.upgCost(S.baseCost(g, sel), lvl);
@@ -381,7 +383,7 @@
     for (const b of panel.querySelectorAll('[data-cost]')) b.classList.toggle('poor', g.gold < +b.dataset.cost);
     const pg = panel.querySelector('#pgold'); if (pg) pg.textContent = Math.floor(g.gold) + ' gold';
     const ph = panel.querySelector('#php');
-    if (ph) { const it = sel === 'gate' ? g.gate : (typeof sel === 'number' && sel >= S.NB ? g.towers[sel - S.NB] : null); if (it) ph.textContent = Math.ceil(it.hp) + ' / ' + it.max + ' HP'; }
+    if (ph) { const it = sel === 'gate' ? g.gate : (typeof sel === 'number' && sel >= S.NB ? g.towers[sel - S.NB] : null); if (it) ph.textContent = hpN(it.hp) + ' / ' + Math.round(it.max) + ' HP'; }
   }
 
   // ---------- diagnostics ----------
@@ -831,13 +833,13 @@
   const gateF = document.getElementById('gateF'), gateT = document.getElementById('gateT'), kingF = document.getElementById('kingF'), kingT = document.getElementById('kingT');
   function hud() {
     if (!g) return;
-    goldEl.innerHTML = Math.floor(g.gold) + ' <small>+' + S.income(g).toFixed(1) + '/s</small>';
+    goldEl.innerHTML = Math.floor(g.gold) + ' <small>+' + Math.round(S.income(g)) + '/s</small>';
     tmEl.innerHTML = '<b>' + fmt(S.secs(g)) + '</b> &nbsp;' + S.score(g) + ' pts';
-    gateF.style.width = Math.max(0, g.gate.hp / g.gate.max * 100) + '%'; gateT.textContent = g.gate.hp > 0 ? 'Gate ' + Math.ceil(g.gate.hp) : 'Gate broken';
-    kingF.style.width = Math.max(0, g.king.hp / g.king.max * 100) + '%'; kingT.textContent = 'King ' + Math.ceil(g.king.hp);
+    gateF.style.width = Math.max(0, g.gate.hp / g.gate.max * 100) + '%'; gateT.textContent = g.gate.hp > 0 ? 'Gate ' + hpN(g.gate.hp) : 'Gate broken';
+    kingF.style.width = Math.max(0, g.king.hp / g.king.max * 100) + '%'; kingT.textContent = 'King ' + hpN(g.king.hp);
     let bs = null; for (const e of g.en) if (S.ENEMY[e.type].boss) { bs = e; break; }
     const nb = S.nextBoss(g);
-    btag.className = bs ? 'hot' : ''; btag.textContent = bs ? (bs.type === 'ram' ? (bs.docked ? 'RAM AT THE GATE ' : 'BATTERING RAM ') : (bs.docked ? 'SIEGE TOWER DOCKED ' : 'SIEGE TOWER ')) + Math.ceil(bs.hp) + ' HP' : (nb > 0 && nb < 30 ? 'Boss in ' + fmt(nb) : '');
+    btag.className = bs ? 'hot' : ''; btag.textContent = bs ? (bs.type === 'ram' ? (bs.docked ? 'RAM AT THE GATE ' : 'BATTERING RAM ') : (bs.docked ? 'SIEGE TOWER DOCKED ' : 'SIEGE TOWER ')) + hpN(bs.hp) + ' HP' : (nb > 0 && nb < 30 ? 'Boss in ' + fmt(nb) : '');
   }
 
   // ---------- main loop ----------

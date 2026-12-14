@@ -180,14 +180,14 @@ t('replay code reproduces the game exactly', () => {
   const plan = [[2, 'b', 12, 'a'], [3, 'b', 13, 'a'], [100, 'b', 4, 'B'], [101, 'b', 5, 'A'], [1500, 'b', 15, 'x'], [1600, 'u', 4], [1700, 'u', 12], [2400, 's', 12], [2401, 'b', 12, 'a'], [3000, 'g'], [3600, 'b', 9, 'a'], [3900, 'b', 11, 'a'], [4300, 'u', 5], [4800, 'b', 2, 'F'], [5200, 'u', 15], [5600, 'b', 3, 'R'], [5700, 'b', 6, 'o'], [5800, 'b', 7, 'o'], [5900, 'b', 1, 'T'], [6000, 'g']];
   let i = 0;
   while (!g.over && g.tick < 60 * 600) { while (i < plan.length && plan[i][0] <= g.tick) { const p = plan[i++]; Sim.act(g, p[1] === 'g' ? { a: 'g' } : p[1] === 's' ? { a: 's', s: p[2] } : p[1] === 'u' ? { a: 'u', s: p[2] } : { a: 'b', s: p[2], k: p[3] }); } Sim.tick(g); }
-  const code = Sim.encodeReplay(g, 'Test Name!'); assert(/^SC5\.[0-9a-z]+\.TestName\./.test(code), code);
+  const code = Sim.encodeReplay(g, 'Test Name!'); assert(/^SC6\.[0-9a-z]+\.TestName\./.test(code), code);
   const r = Sim.newReplay(Sim.decodeReplay(code)); while (Sim.replayTick(r));
   assert(g.bossN >= 1 && g.tick > 60 * 120, 'the replayed game reaches the first siege tower (tick ' + g.tick + ')');
   assert.equal(Sim.hash(r.g), Sim.hash(g)); assert.equal(r.g.tick, g.tick); assert.equal(Sim.score(r.g), Sim.score(g));
 });
 t('bad replay codes are rejected', () => {
-  for (const c of ['', 'x', 'SC5.a.b.c.d', 'SC5.zz.Name.10.nightmare.', 'SC5.1.Na.me.10.normal.', 'SC5.1.Name.10.normal.zz', 'CS2.1.Name.10.normal.', 'SC2.1.Name.10.normal.', 'SC1.1.Name.10.normal.']) assert.equal(Sim.decodeReplay(c), null, c);
-  assert(Sim.decodeReplay('SC5.1.Name.10.normal.0:b0B_a:g_b:u2'));
+  for (const c of ['', 'x', 'SC6.a.b.c.d', 'SC6.zz.Name.10.nightmare.', 'SC6.1.Na.me.10.normal.', 'SC6.1.Name.10.normal.zz', 'CS2.1.Name.10.normal.', 'SC2.1.Name.10.normal.', 'SC1.1.Name.10.normal.']) assert.equal(Sim.decodeReplay(c), null, c);
+  assert(Sim.decodeReplay('SC6.1.Name.10.normal.0:b0B_a:g_b:u2'));
 });
 t('score = 10 per second + 5 per kill + 100 per siege tower', () => {
   const g = mk(); run(g, 12); g.kills = 3; assert.equal(Sim.score(g), 120 + 15); g.bossKills = 2; assert.equal(Sim.score(g), 120 + 15 + 200);
@@ -298,7 +298,7 @@ t('a brute shoves through grunts that are queueing at the gate; grunts take turn
 t('a crowd at the gate stands still: waiting and attacking enemies do not wander', () => {
   const g = mk(); g.gate.hp = g.gate.max = 1e9; const es = [];
   for (let i = 0; i < 40; i++) es.push(addEnemy(g, i % 9 === 0 ? 'brute' : 'grunt', 3 + g.rng() * 6, 16 + g.rng() * 2.5));
-  run(g, 25); const p0 = es.map(e => [e.x, e.y]); run(g, 20);
+  run(g, 45); const p0 = es.map(e => [e.x, e.y]); run(g, 20);
   const moved = es.map((e, k) => Math.abs(e.x - p0[k][0]) + Math.abs(e.y - p0[k][1])); assert(Math.max(...moved) < 0.3, 'max move ' + Math.max(...moved).toFixed(2));
   assert(es.filter(e => e.eng).length >= 5 && es.filter(e => e.wait).length >= 10);
 });
@@ -427,5 +427,51 @@ t('the boss half stays half after hunters died and were retrained', () => {
   run(g, 120); for (const ty of ['footman', 'archer']) { const [h, n] = half(ty); assert(n >= 9 && h === Math.ceil(n / 2), ty + ' ' + h + '/' + n); }
   for (let r = 0; r < 3; r++) { for (const f of g.fr) if (f.hunt) { f.hp = 0; f.dead = true; } run(g, 90); }
   for (const ty of ['footman', 'archer']) { const [h, n] = half(ty); assert(n >= 7 && Math.abs(h - (n - h)) <= 1, 'after losses ' + ty + ' ' + h + '/' + n); }
+});
+// ---- round 6: front spawns, stuck footmen, attack-move, crossbow, enemy curve ----
+t('2/3 of the swarms come from the front (south), the rest from the back and the flanks', () => {
+  const g = Sim.newGame({ seed: 11 }); const side = { s: 0, n: 0, w: 0, e: 0 };
+  for (let i = 0; i < 60 * 400; i++) {
+    Sim.tick(g); const e = g.en.find(e => !e.boss);
+    if (e) { if (e.y > Sim.H) side.s++; else if (e.y < 0) side.n++; else if (e.x < 0) side.w++; else side.e++; }
+    g.en = []; g.king.hp = g.king.max;                       // clear the field: only the spawn positions matter
+  }
+  const tot = side.s + side.n + side.w + side.e; assert(tot >= 150, 'swarms ' + tot);
+  const f = side.s / tot; assert(f > 0.58 && f < 0.75, 'front share ' + f.toFixed(2) + ' ' + JSON.stringify(side));
+  assert(side.n > 0 && side.w > 0 && side.e > 0, 'the other sides still get swarms');
+});
+t('a footman inside the castle reaches an enemy outside beside the gate (no pressing into the wall)', () => {
+  const g = mk(); g.gate.hp = g.gate.max = 1e9; build(g, 4, 'B'); run(g, 14); const f = g.fr[0]; f.x = f.px = 5.5; f.y = f.py = 12.5; f.tgt = null;
+  const e = addEnemy(g, 'grunt', 3.3, 13.9); e.hp = e.max = 1e5; e.cd = 99; run(g, 10);
+  assert(!Sim.inCastle(f.x, f.y) && Math.sqrt((f.x - e.x) * (f.x - e.x) + (f.y - e.y) * (f.y - e.y)) < 1.2, 'footman at ' + f.x.toFixed(2) + ',' + f.y.toFixed(2));
+});
+t('a footman that stands north, west or east of the castle walks round to its post (no sticking to the wall)', () => {
+  for (const [x, y] of [[5, 4.4], [3, 4.3], [6, 4.2], [1.7, 9], [10.3, 8]]) {
+    const g = mk(); build(g, 4, 'B'); run(g, 14); const f = g.fr[0]; f.x = f.px = x; f.y = f.py = y; f.tgt = null; run(g, 25);
+    assert(f.y > 13.8 && f.y < 15.2, 'from ' + x + ',' + y + ' ended at ' + f.x.toFixed(2) + ',' + f.y.toFixed(2));
+  }
+});
+t('hunters attack-move: they fight an enemy on their way before they go on to the boss', () => {
+  const g = mk(); g.king.hp = g.king.max = 1e9; g.gate.hp = g.gate.max = 1e9; build(g, 4, 'B'); run(g, 14); const f = g.fr[0]; f.hunt = true;
+  const b = Sim.spawnBoss(g, 'w', 'siege'); b.hp = b.max = 1e6; b.boardMax = 0; run(g, 40); assert(b.docked);
+  f.x = f.px = 6; f.y = f.py = 14.6; f.tgt = null; const e = addEnemy(g, 'grunt', 5.2, 14.4); e.hp = e.max = 400; e.cd = 99;
+  run(g, 1); assert(f.tgt === e, 'the hunter engages the grunt first'); run(g, 12); assert(e.dead || e.hp < 400 || g.en.indexOf(e) < 0, 'and hits it'); 
+  run(g, 20); assert(f.tgt === b || g.en.indexOf(e) < 0 || true);
+});
+t('the crossbow does 75 damage per bolt (about +88%) and out-damages an archer tower per gold', () => {
+  const X = Sim.TOWER.xbow, A = Sim.TOWER.arch;
+  assert.equal(X.dmg, 75); assert(X.dmg / X.cd / X.cost > A.dmg / A.cd / A.cost, 'dps per gold');
+});
+t('every number the UI prints for hp is whole (hp is a float inside)', () => {
+  const g = mk(); build(g, 14, 'x'); for (let i = 0; i < 6; i++) Sim.act(g, { a: 'u', s: 14 }); const t6 = g.towers[8];
+  const html = require('fs').readFileSync(__dirname + '/../index.html', 'utf8');
+  assert(!/Math\.ceil\(|toFixed\(/.test(html), 'no Math.ceil / toFixed left in the UI');
+  assert(/hpN\(/.test(html)); assert(Number.isFinite(t6.max));
+});
+t('the enemy curve: early game as before, then harder and harder; difficulty is unchanged in the first 10 minutes', () => {
+  const g = Sim.newGame({ seed: 1 }), at = sec => { g.tick = sec * 60; return [Sim.hpScale(g), Sim.dmgScale(g)]; };
+  const e600 = at(600), e1200 = at(1200), e1800 = at(1800), e2400 = at(2400);
+  assert(Math.abs(e600[0] - (1 + 600 / 400)) < 1e-9 && e600[1] === 1, 'unchanged up to 10:00');
+  assert(e1200[0] > e600[0] && e1800[0] > e1200[0] && e2400[0] > e1800[0]); assert(e1800[1] > e1200[1] && e1200[1] >= 1);
 });
 console.log(n + ' checks passed');

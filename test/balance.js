@@ -43,6 +43,9 @@ function run(plan, diff, seed) {
   }
   return { t: g.tick / 60, score: Sim.score(g), kills: g.kills, bosses: g.bossKills, capped: !g.over };
 }
+for (const k of ['from', 'hp', 'dmg', 'budget']) if (process.env['LATE_' + k.toUpperCase()] != null) Sim.LATE[k] = +process.env['LATE_' + k.toUpperCase()];
+if (process.env.XDMG) Sim.TOWER.xbow.dmg = +process.env.XDMG;
+if (process.env.XHP) Sim.TOWER.xbow.hp = +process.env.XHP;
 if (process.env.WAITCHIP != null) Sim.TUNE.waitChip = +process.env.WAITCHIP;
 const N = +process.env.SEEDS || 20, only = process.env.DIFF;
 const seeds = Array.from({ length: N }, (_, i) => (+process.env.SEED0 || 1000) + i);
