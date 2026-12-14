@@ -437,7 +437,7 @@
           const keep = f.tgt && !f.tgt.dead && !f.tgt.boss && inCastle(f.tgt.x, f.tgt.y) === inC && dist(f.x, f.y, f.tgt.x, f.tgt.y) < ENGAGE + 0.6 ? f.tgt : null;
           let en = keep, bd = ENGAGE;
           if (!en) for (const e of g.en) { if (e.dead || e.boss || inCastle(e.x, e.y) !== inC) continue; const d = dist(f.x, f.y, e.x, e.y); if (d < bd) { bd = d; en = e; } }
-          t = en || boss;
+          t = en && dist(f.x, f.y, boss.x, boss.y) > boss.r + 1.0 ? en : boss;      // right next to the boss: hit it (a ram plugs the gate gap, nothing else is reachable from there)
         }
         else if (f.type === 'footman') {
           t = nearestEnemy(g, f.x, f.y, 99, true);
@@ -450,6 +450,18 @@
         } else {
           const cur = f.tgt && !f.tgt.dead && dist(f.x, f.y, f.tgt.x, f.tgt.y) < F.rng ? f.tgt : null;   // keep a target in range
           t = boss && dist(f.x, f.y, boss.x, boss.y) < F.rng ? boss : cur || nearestEnemy(g, f.x, f.y, F.rng);
+        }
+        // anti-stuck: a footman that has a target but did not move or fight for 2 s (an exit plugged by a ram, a crowd in the gate gap)
+        // gives that target up for 6 s and takes the nearest other enemy in reach instead (or goes back to its post)
+        if (f.type === 'footman') {
+          const mv = dist(f.x, f.y, f.lx == null ? f.x : f.lx, f.ly == null ? f.y : f.ly); f.lx = f.x; f.ly = f.y;
+          if (f.tgt && !f.eng && mv < 0.1) f.stk = (f.stk | 0) + 1; else f.stk = 0;
+          if (f.stk >= 15) { f.stk = 0; f.avoid = f.tgt; f.avoidT = g.tick + 360; }
+          if (t && t === f.avoid && g.tick < f.avoidT) {
+            let nb = null, nd = 1.8;
+            for (const e of g.en) { if (e.dead || e === t) continue; const d = dist(f.x, f.y, e.x, e.y); if (d < nd) { nd = d; nb = e; } }
+            t = nb;
+          }
         }
         f.tgt = t;
       }

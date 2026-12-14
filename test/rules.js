@@ -456,7 +456,8 @@ t('hunters attack-move: they fight an enemy on their way before they go on to th
   const b = Sim.spawnBoss(g, 'w', 'siege'); b.hp = b.max = 1e6; b.boardMax = 0; run(g, 40); assert(b.docked);
   f.x = f.px = 6; f.y = f.py = 14.6; f.tgt = null; const e = addEnemy(g, 'grunt', 5.2, 14.4); e.hp = e.max = 400; e.cd = 99;
   run(g, 1); assert(f.tgt === e, 'the hunter engages the grunt first'); run(g, 12); assert(e.dead || e.hp < 400 || g.en.indexOf(e) < 0, 'and hits it'); 
-  run(g, 20); assert(f.tgt === b || g.en.indexOf(e) < 0 || true);
+  const d0 = Math.sqrt((f.x - b.x) * (f.x - b.x) + (f.y - b.y) * (f.y - b.y)); run(g, 20); const d1 = Math.sqrt((f.x - b.x) * (f.x - b.x) + (f.y - b.y) * (f.y - b.y));
+  assert(e.dead || g.en.indexOf(e) < 0, 'the grunt died'); assert(f.tgt === b || d1 < d0 - 2, 'then the hunter goes on to the boss: ' + d0.toFixed(1) + ' -> ' + d1.toFixed(1));
 });
 t('the crossbow does 75 damage per bolt (about +88%) and out-damages an archer tower per gold', () => {
   const X = Sim.TOWER.xbow, A = Sim.TOWER.arch;
