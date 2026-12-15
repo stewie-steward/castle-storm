@@ -4,6 +4,8 @@ A real-time castle defence game for the browser, built for phones (iPhone home-s
 
 **Play:** https://stewie-steward.github.io/storm-castle/
 
+**Beta with sprite units (elves and orcs, separate leaderboard):** https://stewie-steward.github.io/storm-castle/beta/
+
 ## How to play
 - Your castle stands in the middle of the map: a courtyard with the king in the centre, **6 building slots** inside, **8 small tower slots** on the walls and **4 big slots** in the corner towers. Outside lie a wood (north-west, enemies move 35% slower in it) and grassland.
 - Red enemy swarms come **without a break**, **2/3 of them from the front** (the gate side, south) and the rest from the back and the two flanks: a budget grows every second and is spent on swarms of one enemy type from a random edge. There is no win; you last as long as you can. If the enemies break the gate and kill the king, the game is over.

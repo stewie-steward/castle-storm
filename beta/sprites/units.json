@@ -1,0 +1,98 @@
+{
+ "elf_soldier": {
+  "frame": 128,
+  "facings": 8,
+  "px_per_m": 21.779,
+  "foot_y": 0.5925,
+  "clips": {
+   "idle": {
+    "frames": 4,
+    "sheet": "elf_soldier_idle.png"
+   },
+   "walk": {
+    "frames": 8,
+    "sheet": "elf_soldier_walk.png"
+   },
+   "attack": {
+    "frames": 6,
+    "sheet": "elf_soldier_attack.png"
+   },
+   "death": {
+    "frames": 8,
+    "sheet": "elf_soldier_death.png"
+   }
+  }
+ },
+ "elf_archer": {
+  "frame": 128,
+  "facings": 8,
+  "px_per_m": 28.049,
+  "foot_y": 0.5925,
+  "clips": {
+   "idle": {
+    "frames": 4,
+    "sheet": "elf_archer_idle.png"
+   },
+   "walk": {
+    "frames": 8,
+    "sheet": "elf_archer_walk.png"
+   },
+   "attack": {
+    "frames": 6,
+    "sheet": "elf_archer_attack.png"
+   },
+   "death": {
+    "frames": 8,
+    "sheet": "elf_archer_death.png"
+   }
+  }
+ },
+ "orc_small": {
+  "frame": 128,
+  "facings": 8,
+  "px_per_m": 24.92,
+  "foot_y": 0.5925,
+  "clips": {
+   "idle": {
+    "frames": 4,
+    "sheet": "orc_small_idle.png"
+   },
+   "walk": {
+    "frames": 8,
+    "sheet": "orc_small_walk.png"
+   },
+   "attack": {
+    "frames": 6,
+    "sheet": "orc_small_attack.png"
+   },
+   "death": {
+    "frames": 8,
+    "sheet": "orc_small_death.png"
+   }
+  }
+ },
+ "orc_big": {
+  "frame": 128,
+  "facings": 8,
+  "px_per_m": 16.559,
+  "foot_y": 0.5666,
+  "clips": {
+   "idle": {
+    "frames": 4,
+    "sheet": "orc_big_idle.png"
+   },
+   "walk": {
+    "frames": 8,
+    "sheet": "orc_big_walk.png"
+   },
+   "attack": {
+    "frames": 6,
+    "sheet": "orc_big_attack.png"
+   },
+   "death": {
+    "frames": 8,
+    "sheet": "orc_big_death.png"
+   }
+  }
+ }
+}
