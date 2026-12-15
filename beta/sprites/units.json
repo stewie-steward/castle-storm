@@ -94,5 +94,73 @@
     "sheet": "orc_big_death.png"
    }
   }
+ },
+ "orc_runner": {
+  "frame": 128,
+  "facings": 8,
+  "px_per_m": 26.349337427215154,
+  "foot_y": 0.5925,
+  "clips": {
+   "attack": {
+    "frames": 6,
+    "sheet": "orc_runner_attack.png"
+   },
+   "death": {
+    "frames": 8,
+    "sheet": "orc_runner_death.png"
+   },
+   "idle": {
+    "frames": 4,
+    "sheet": "orc_runner_idle.png"
+   },
+   "walk": {
+    "frames": 8,
+    "sheet": "orc_runner_walk.png"
+   }
+  }
+ },
+ "orc_archer": {
+  "frame": 128,
+  "facings": 8,
+  "px_per_m": 29.12860610141992,
+  "foot_y": 0.5925,
+  "clips": {
+   "attack": {
+    "frames": 6,
+    "sheet": "orc_archer_attack.png"
+   },
+   "death": {
+    "frames": 8,
+    "sheet": "orc_archer_death.png"
+   },
+   "idle": {
+    "frames": 4,
+    "sheet": "orc_archer_idle.png"
+   },
+   "walk": {
+    "frames": 8,
+    "sheet": "orc_archer_walk.png"
+   }
+  }
+ },
+ "king": {
+  "frame": 128,
+  "facings": 8,
+  "px_per_m": 23.541381843923713,
+  "foot_y": 0.5925,
+  "clips": {
+   "attack": {
+    "frames": 6,
+    "sheet": "king_attack.png"
+   },
+   "death": {
+    "frames": 8,
+    "sheet": "king_death.png"
+   },
+   "idle": {
+    "frames": 4,
+    "sheet": "king_idle.png"
+   }
+  }
  }
 }

@@ -403,6 +403,28 @@
   function rr(c, x, y, w, h, r) { c.beginPath(); c.moveTo(x + r, y); c.arcTo(x + w, y, x + w, y + h, r); c.arcTo(x + w, y + h, x, y + h, r); c.arcTo(x, y + h, x, y, r); c.arcTo(x, y, x + w, y, r); c.closePath(); }
   let staticKey = '', stat = null;
 
+  // ---- BETA: rendered models for everything that is not a unit (buildings, towers, walls, gate, trees, bosses, king).
+  // sprites/world.json: key -> {f, ox, oy, w, h, ppt}; draw with the foot point on the ground; falls back to the canvas drawing per object.
+  const WORLD = { js: null, img: {} };
+  (function loadWorld() {
+    fetch('sprites/world.json').then(r => r.json()).then(js => {
+      WORLD.js = js; let left = Object.keys(js).length;
+      const done = () => { if (--left === 0) { staticKey = ''; } };
+      for (const k of Object.keys(js)) { const im = new Image(); im.onload = done; im.onerror = done; im.src = 'sprites/' + js[k].f; WORLD.img[k] = im; }
+    }).catch(() => {});
+  })();
+  // draw model `name` (theme prefix added) with its foot at (x, y) px; sx, sy scale on top of the tile scale; false = not available
+  function ws(c, th, name, x, y, sx, sy, yaw) {
+    if (!WORLD.js) return false;
+    const key = (th === 'samurai' ? 's_' : 'm_') + name + '@' + (yaw || 0), e = WORLD.js[key], im = WORLD.img[key];
+    if (!e || !im || !im.complete || !im.naturalWidth) return false;
+    const k = T / e.ppt, kx = k * (sx || 1), ky = k * (sy == null ? (sx || 1) : sy);
+    c.drawImage(im, x - e.ox * kx, y - e.oy * ky, e.w * kx, e.h * ky); return true;
+  }
+  const hasW = (name, yaw) => { const im = WORLD.img['m_' + name + '@' + (yaw || 0)]; return !!(WORLD.js && im && im.complete && im.naturalWidth); };
+  const WALLH = 0.43;   // visible height of the wall top above the ground, tiles (archers on the wall are lifted by it)
+  function softShadow(c, x, y, rx, ry) { c.fillStyle = 'rgba(0,0,0,.22)'; c.beginPath(); c.ellipse(x + rx * .12, y + ry * .15, rx, ry, 0, 0, 7); c.fill(); }
+
   // --- trees ---
   function tree(c, x, y, s, kind, th) {
     // x,y,s in pixels
@@ -444,6 +466,7 @@
     for (let i = 0; i < 14; i++) {
       const x = hash(500 + i) * W, y = hash(520 + i) * H;
       if (inCastleRect(x, y, 1.2) || inWoodT(x, y) || Math.abs(x - 6) < 1.2 && y > 12) continue;
+      if (ws(c, th, i % 2 ? 'rock_' + (i % 5) : 'bush_' + (i % 2), x * T, y * T, 1)) continue;
       if (i % 2) { c.fillStyle = '#8b8f94'; c.beginPath(); c.ellipse(x * T, y * T, T * .28, T * .2, 0, 0, 7); c.fill(); c.fillStyle = '#aab0b6'; c.beginPath(); c.ellipse(x * T - T * .06, y * T - T * .05, T * .13, T * .09, 0, 0, 7); c.fill(); }
       else { c.fillStyle = '#3c7a37'; c.beginPath(); c.arc(x * T, y * T, T * .25, 0, 7); c.fill(); c.fillStyle = '#4f9447'; c.beginPath(); c.arc(x * T - T * .06, y * T - T * .06, T * .14, 0, 7); c.fill(); }
     }
@@ -483,13 +506,26 @@
     for (const [x, y, wood] of trees) {
       const k = hash(Math.floor(x * 50 + y * 700));
       const kind = sam ? (k < .35 ? 'sakura' : 'pine') : (k < .5 ? 'oak' : 'pine');
-      tree(c, x * T, y * T, T * (wood ? .62 : .55) * (.85 + k * .4), kind, th);
+      const sz = T * (wood ? .62 : .55) * (.85 + k * .4), nm = kind === 'oak' ? 'tree_oak' : kind === 'pine' ? (k < .75 ? 'tree_pine' : 'tree_fir') : 'tree_sakura';
+      softShadow(c, x * T, y * T + sz * .25, sz * .7, sz * .4);
+      if (!ws(c, th, nm, x * T, y * T + sz * .3, sz / (T * .5))) tree(c, x * T, y * T, sz, kind, th);
     }
     drawWalls(c, th);
   }
 
   function drawWalls(c, th) {
     const sam = th === 'samurai';
+    if (hasW('wall_h')) {   // sprite walls: 1 tile pieces + 4 corner towers, drawn back to front
+      const pcs = [];
+      for (const b of S.WALLS) {
+        const horiz = (b.x1 - b.x0) > (b.y1 - b.y0), len = horiz ? b.x1 - b.x0 : b.y1 - b.y0, n = Math.max(1, Math.round(len)), st = len / n;
+        for (let i = 0; i < n; i++) pcs.push(horiz ? { y: (b.y0 + b.y1) / 2, x: b.x0 + (i + .5) * st, name: 'wall_h', sx: st, sy: 1 } : { y: b.y0 + (i + .5) * st, x: (b.x0 + b.x1) / 2, name: 'wall_v', sx: 1, sy: st });
+      }
+      for (const [px, py] of [[2.5, 5], [9.5, 5], [2.5, 13], [9.5, 13]]) pcs.push({ y: py + .3, x: px, yy: py, name: 'corner', sx: 1, sy: 1 });
+      pcs.sort((a, b) => a.y - b.y);
+      for (const p of pcs) { if (p.name === 'corner') softShadow(c, p.x * T, (p.yy) * T, T * .8, T * .5); ws(c, th, p.name, p.x * T, (p.yy != null ? p.yy : p.y) * T, p.sx, p.sy); }
+      return;
+    }
     for (const b of S.WALLS) {
       const x = b.x0 * T, y = b.y0 * T, w = (b.x1 - b.x0) * T, h = (b.y1 - b.y0) * T;
       c.fillStyle = 'rgba(0,0,0,.25)'; c.fillRect(x + T * .08, y + T * .1, w, h);
@@ -536,6 +572,7 @@
   // --- dynamic parts ---
   function drawGate(c, th, gt, t) {
     const sam = th === 'samurai', x = 6 * T, y = 13 * T, w = S.GATE.w * T, h = T * 2 * S.WT;
+    if (ws(c, th, gt.hp <= 0 ? 'gate_broken' : gt.hp < gt.max * .7 ? 'gate_damaged' : 'gate_closed', x, y, 1)) return;
     if (gt.hp > 0) {
       if (!sam) {
         c.fillStyle = '#5a3b1c'; c.fillRect(x - w / 2, y - h / 2, w, h);
@@ -570,6 +607,12 @@
   }
   function drawBuilding(c, th, b, i, t) {
     const sam = th === 'samurai', p = S.BSLOTS[i], x = p.x * T, y = p.y * T, s = T * 1.45;
+    if (hasW('b_' + b.type)) {
+      softShadow(c, x, y + T * .25, s * .55, s * .38); ws(c, th, 'b_' + b.type, x, y + T * .2, 1);
+      pips(c, x + s * .5, y - s * .62, b.lvl || 1, T);
+      if (b.busy && (b.type === 'barracks' || b.type === 'archery')) { const F = S.FRIEND[b.type === 'barracks' ? 'footman' : 'archer'], f = Math.min(1, b.prog / F.time); c.fillStyle = 'rgba(0,0,0,.55)'; c.fillRect(x - s * .4, y + s * .56, s * .8, T * .1); c.fillStyle = BLUE; c.fillRect(x - s * .4, y + s * .56, s * .8 * f, T * .1); }
+      return;
+    }
     c.fillStyle = 'rgba(0,0,0,.28)'; rr(c, x - s / 2 + T * .08, y - s / 2 + T * .1, s, s, T * .1); c.fill();
     if (!sam) {
       c.fillStyle = '#6e6a63'; rr(c, x - s / 2, y - s / 2, s, s, T * .1); c.fill();
@@ -594,6 +637,9 @@
   }
   function drawTower(c, th, t) {
     const sam = th === 'samurai', x = t.x * T, y = t.y * T, big = !!t.big, s = T * (big ? 1.5 : .95);
+    if (hasW('t_' + (t.type === 'arch' ? 'archer' : t.type))) {
+      softShadow(c, x, y + s * .1, s * .5, s * .32); ws(c, th, 't_' + (t.type === 'arch' ? 'archer' : t.type), x, y, 1); return;
+    }
     c.fillStyle = 'rgba(0,0,0,.3)'; c.beginPath(); c.arc(x + T * .06, y + T * .09, s * .55, 0, 7); c.fill();
     if (!sam) {
       c.fillStyle = '#6f727a'; c.beginPath(); c.arc(x, y, s * .52, 0, 7); c.fill();
@@ -620,8 +666,8 @@
   }
   // level badge and HP bar of a tower: drawn after the units so wall archers never hide them
   function drawTowerTop(c, t) {
-    const x = t.x * T, y = t.y * T, s = T * (t.big ? 1.5 : .95);
-    pips(c, x, y - s * .55 - T * .02, t.lvl || 1, T);
+    const x = t.x * T, y = t.y * T, s = T * (t.big ? 1.5 : .95), up = hasW('t_oil') ? T * (t.big ? .95 : .55) : 0;
+    pips(c, x + up * .45, y - s * .55 - T * .02 - up, t.lvl || 1, T);
     if (t.hp < t.max) { const f = t.hp / t.max; c.fillStyle = 'rgba(0,0,0,.6)'; c.fillRect(x - s * .5, y + s * .58, s, T * .1); c.fillStyle = f > .5 ? '#4ade80' : f > .25 ? '#facc15' : '#f87171'; c.fillRect(x - s * .5, y + s * .58, s * f, T * .1); }
   }
   function drawSlot(c, x, y, r, sel, big) {
@@ -632,6 +678,16 @@
   }
   function drawKing(c, th, k, t) {
     const sam = th === 'samurai', x = k.x * T, y = k.y * T;
+    if (SPR.ready && SPR.units && SPR.units.king) {
+      const info = SPR.units.king, clip = k.cd > 0.35 ? 'attack' : 'idle', cl = info.clips[clip], im = SPR.img['king/' + clip];
+      if (im && im.complete && im.naturalWidth) {
+        const fr = info.frame, dw = fr * T / (info.px_per_m * MPT) * 1.08, i = Math.floor(t * (clip === 'attack' ? 9 : 4)) % cl.frames;
+        softShadow(c, x, y + T * .1, T * .45, T * .3);
+        c.drawImage(im, i * fr, 4 * fr, fr, fr, x - dw / 2, y + T * .12 - info.foot_y * dw, dw, dw);
+        if (k.hp < k.max) { const f = k.hp / k.max; c.fillStyle = 'rgba(0,0,0,.6)'; c.fillRect(x - T * .4, y + T * .5, T * .8, T * .1); c.fillStyle = f > .5 ? '#4ade80' : f > .25 ? '#facc15' : '#f87171'; c.fillRect(x - T * .4, y + T * .5, T * .8 * f, T * .1); }
+        return;
+      }
+    }
     c.fillStyle = 'rgba(0,0,0,.3)'; c.beginPath(); c.ellipse(x + T * .05, y + T * .1, T * .42, T * .34, 0, 0, 7); c.fill();
     c.fillStyle = BLUE; c.beginPath(); c.arc(x, y, T * .36, 0, 7); c.fill(); c.strokeStyle = DK; c.lineWidth = Math.max(1.5, T * .05); c.stroke();
     c.fillStyle = '#7a1f2b'; c.beginPath(); c.arc(x, y + T * .08, T * .28, 0, 3.2); c.fill(); // cape
@@ -655,18 +711,19 @@
   // ---- BETA: sprite units (elf soldier / elf archer / small orc / big orc), 8 facings x idle/walk/attack, rendered offline (see sprites/units.json).
   // Falls back to the old canvas drawing if the sheets are not loaded. Sprites are drawn anchored at the unit's foot point.
   const SPR = { ready: false, units: null, img: {} };
-  const SPRMAP = { footman: 'elf_soldier', archer: 'elf_archer', grunt: 'orc_small', runner: 'orc_small', raider: 'orc_small', bow: 'orc_small', brute: 'orc_big' };
+  const SPRMAP = { footman: 'elf_soldier', archer: 'elf_archer', grunt: 'orc_small', runner: 'orc_runner', raider: 'orc_small', bow: 'orc_archer', brute: 'orc_big' };
   const MPT = 1.7;                                   // metres of the 3D unit per tile: sets how big the sprites are on the map
   (function loadSprites() {
     fetch('sprites/units.json').then(r => r.json()).then(js => {
-      SPR.units = js; let n = 0, total = 0;
+      SPR.units = js; SPR.ready = true; let n = 0, total = 0;
       for (const u of Object.keys(js)) for (const c of Object.keys(js[u].clips)) {
-        total++; const im = new Image(); im.onload = () => { if (++n === total) SPR.ready = true; }; im.onerror = () => {}; im.src = 'sprites/' + js[u].clips[c].sheet; SPR.img[u + '/' + c] = im;
+        total++; const im = new Image(); im.onload = () => { ++n; }; im.onerror = () => {}; im.src = 'sprites/' + js[u].clips[c].sheet; SPR.img[u + '/' + c] = im;
       }
     }).catch(() => {});
   })();
   function drawSprite(c, u, side, t, x, y, a) {
     const name = SPRMAP[u.type]; if (!name) return false;
+    if (u.type === 'archer' && u.post != null && side === 'p') y -= WALLH * T;
     const info = SPR.units[name], moving = (u.x - u.px) * (u.x - u.px) + (u.y - u.py) * (u.y - u.py) > 1e-7;
     const clip = u.cd > 0 && u.tgt ? 'attack' : moving ? 'walk' : 'idle';
     const cl = info.clips[clip], im = SPR.img[name + '/' + clip]; if (!im || !im.complete || !im.naturalWidth) return false;
@@ -723,6 +780,14 @@
   const WOBBLE = 0.035;   // tiles
   function drawSiege(c, th, e, t) {
     const sam = th === 'samurai', x = e.x * T, y = e.y * T, side = e.dock.side;
+    const yaw = side === 'n' ? 270 : side === 'e' ? 180 : 0, sn = e.docked ? 'siege_dock' : 'siege_roll';
+    if (hasW(sn, yaw)) {
+      softShadow(c, x, y + T * .15, T * .8, T * .5); ws(c, th, sn, x, y, 1.15, 1.15, yaw);
+      const f = Math.min(1, Math.max(0, e.hp / e.max)), bw = T * 1.8;
+      c.fillStyle = 'rgba(0,0,0,.65)'; c.fillRect(x - bw / 2, y - T * 1.55, bw, T * .14); c.fillStyle = '#f87171'; c.fillRect(x - bw / 2, y - T * 1.55, bw * f, T * .14);
+      c.strokeStyle = 'rgba(255,255,255,.5)'; c.lineWidth = 1; c.strokeRect(x - bw / 2, y - T * 1.55, bw, T * .14);
+      return;
+    }
     const a = side === 'n' ? Math.PI / 2 : side === 'e' ? Math.PI : 0;     // local +x points at the wall
     const w = T * 1.55, h = T * 1.45;
     c.save(); c.translate(x, y); c.rotate(a);
@@ -745,6 +810,15 @@
   }
   function drawRam(c, th, e, t) {
     const sam = th === 'samurai', x = e.x * T, y = e.y * T, w = T * 1.9, h = T * 1.15;
+    if (hasW('ram_body')) {
+      const back = e.docked ? Math.max(0, Math.min(1, 1 - e.cd / S.ENEMY.ram.cd)) * T * .3 : 0;
+      softShadow(c, x, y + T * .1, T * .5, T * .8);
+      ws(c, th, 'ram_log', x, y + back, 1.15, 1.15); ws(c, th, 'ram_body', x, y, 1.15, 1.15);
+      const f = Math.min(1, Math.max(0, e.hp / e.max)), bw = T * 1.8;
+      c.fillStyle = 'rgba(0,0,0,.65)'; c.fillRect(x - bw / 2, y - T * 1.25, bw, T * .14); c.fillStyle = '#f87171'; c.fillRect(x - bw / 2, y - T * 1.25, bw * f, T * .14);
+      c.strokeStyle = 'rgba(255,255,255,.5)'; c.lineWidth = 1; c.strokeRect(x - bw / 2, y - T * 1.25, bw, T * .14);
+      return;
+    }
     c.save(); c.translate(x, y); c.rotate(-Math.PI / 2);                         // local +x points at the gate (north)
     c.fillStyle = 'rgba(0,0,0,.3)'; c.fillRect(-w / 2 + T * .1, -h / 2 + T * .14, w, h);
     c.fillStyle = '#1b1612'; for (const dx of [-.3, .3]) for (const dy of [-1, 1]) c.fillRect(dx * w - T * .16, dy * h / 2 - T * .07 + (dy < 0 ? -T * .03 : T * .03), T * .32, T * .13);

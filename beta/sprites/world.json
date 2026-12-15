@@ -1,0 +1,626 @@
+{
+"m_b_archery@0": {
+"f": "props/m_b_archery_0.png",
+"ox": 78.0,
+"oy": 167.0,
+"w": 163,
+"h": 234,
+"ppt": 96
+},
+"m_b_armory@0": {
+"f": "props/m_b_armory_0.png",
+"ox": 62.0,
+"oy": 84.0,
+"w": 127,
+"h": 149,
+"ppt": 96
+},
+"m_b_barracks@0": {
+"f": "props/m_b_barracks_0.png",
+"ox": 71.0,
+"oy": 153.0,
+"w": 142,
+"h": 236,
+"ppt": 96
+},
+"m_b_farm@0": {
+"f": "props/m_b_farm_0.png",
+"ox": 65.0,
+"oy": 114.0,
+"w": 130,
+"h": 161,
+"ppt": 96
+},
+"m_b_hut@0": {
+"f": "props/m_b_hut_0.png",
+"ox": 51.0,
+"oy": 106.0,
+"w": 102,
+"h": 161,
+"ppt": 96
+},
+"m_b_tavern@0": {
+"f": "props/m_b_tavern_0.png",
+"ox": 59.0,
+"oy": 123.0,
+"w": 116,
+"h": 185,
+"ppt": 96
+},
+"m_bush_0@0": {
+"f": "props/m_bush_0_0.png",
+"ox": 25.0,
+"oy": 34.0,
+"w": 51,
+"h": 49,
+"ppt": 96
+},
+"m_bush_1@0": {
+"f": "props/m_bush_1_0.png",
+"ox": 25.0,
+"oy": 34.0,
+"w": 51,
+"h": 49,
+"ppt": 96
+},
+"m_corner@0": {
+"f": "props/m_corner_0.png",
+"ox": 66.0,
+"oy": 136.0,
+"w": 132,
+"h": 218,
+"ppt": 96
+},
+"m_gate_broken@0": {
+"f": "props/m_gate_broken_0.png",
+"ox": 79.5,
+"oy": 45.5,
+"w": 159,
+"h": 70,
+"ppt": 96
+},
+"m_gate_closed@0": {
+"f": "props/m_gate_closed_0.png",
+"ox": 116.5,
+"oy": 85.5,
+"w": 233,
+"h": 118,
+"ppt": 96
+},
+"m_gate_damaged@0": {
+"f": "props/m_gate_damaged_0.png",
+"ox": 116.5,
+"oy": 85.5,
+"w": 233,
+"h": 118,
+"ppt": 96
+},
+"m_ram_body@0": {
+"f": "props/m_ram_body_0.png",
+"ox": 47.0,
+"oy": 151.0,
+"w": 94,
+"h": 213,
+"ppt": 96
+},
+"m_ram_log@0": {
+"f": "props/m_ram_log_0.png",
+"ox": 14.0,
+"oy": 101.0,
+"w": 28,
+"h": 189,
+"ppt": 96
+},
+"m_rock_0@0": {
+"f": "props/m_rock_0_0.png",
+"ox": 24.0,
+"oy": 26.0,
+"w": 48,
+"h": 47,
+"ppt": 96
+},
+"m_rock_1@0": {
+"f": "props/m_rock_1_0.png",
+"ox": 23.0,
+"oy": 28.0,
+"w": 47,
+"h": 48,
+"ppt": 96
+},
+"m_rock_2@0": {
+"f": "props/m_rock_2_0.png",
+"ox": 30.0,
+"oy": 39.0,
+"w": 56,
+"h": 65,
+"ppt": 96
+},
+"m_rock_3@0": {
+"f": "props/m_rock_3_0.png",
+"ox": 23.0,
+"oy": 30.0,
+"w": 47,
+"h": 50,
+"ppt": 96
+},
+"m_rock_4@0": {
+"f": "props/m_rock_4_0.png",
+"ox": 41.0,
+"oy": 39.0,
+"w": 78,
+"h": 65,
+"ppt": 96
+},
+"m_siege_dock@0": {
+"f": "props/m_siege_dock_0.png",
+"ox": 64.0,
+"oy": 191.0,
+"w": 187,
+"h": 259,
+"ppt": 96
+},
+"m_siege_dock@180": {
+"f": "props/m_siege_dock_180.png",
+"ox": 123.0,
+"oy": 176.0,
+"w": 187,
+"h": 244,
+"ppt": 96
+},
+"m_siege_dock@270": {
+"f": "props/m_siege_dock_270.png",
+"ox": 66.0,
+"oy": 191.0,
+"w": 132,
+"h": 248,
+"ppt": 96
+},
+"m_siege_dock@90": {
+"f": "props/m_siege_dock_90.png",
+"ox": 66.0,
+"oy": 216.0,
+"w": 132,
+"h": 273,
+"ppt": 96
+},
+"m_siege_roll@0": {
+"f": "props/m_siege_roll_0.png",
+"ox": 64.0,
+"oy": 191.0,
+"w": 134,
+"h": 259,
+"ppt": 96
+},
+"m_siege_roll@180": {
+"f": "props/m_siege_roll_180.png",
+"ox": 70.0,
+"oy": 176.0,
+"w": 134,
+"h": 244,
+"ppt": 96
+},
+"m_siege_roll@270": {
+"f": "props/m_siege_roll_270.png",
+"ox": 66.0,
+"oy": 191.0,
+"w": 132,
+"h": 248,
+"ppt": 96
+},
+"m_siege_roll@90": {
+"f": "props/m_siege_roll_90.png",
+"ox": 66.0,
+"oy": 188.0,
+"w": 132,
+"h": 245,
+"ppt": 96
+},
+"m_t_archer@0": {
+"f": "props/m_t_archer_0.png",
+"ox": 47.0,
+"oy": 121.0,
+"w": 94,
+"h": 176,
+"ppt": 96
+},
+"m_t_cata@0": {
+"f": "props/m_t_cata_0.png",
+"ox": 69.0,
+"oy": 216.0,
+"w": 138,
+"h": 301,
+"ppt": 96
+},
+"m_t_oil@0": {
+"f": "props/m_t_oil_0.png",
+"ox": 44.0,
+"oy": 107.0,
+"w": 88,
+"h": 162,
+"ppt": 96
+},
+"m_t_xbow@0": {
+"f": "props/m_t_xbow_0.png",
+"ox": 66.0,
+"oy": 178.0,
+"w": 132,
+"h": 260,
+"ppt": 96
+},
+"m_tree_fir@0": {
+"f": "props/m_tree_fir_0.png",
+"ox": 36.5,
+"oy": 93.5,
+"w": 72,
+"h": 112,
+"ppt": 96
+},
+"m_tree_grove2@0": {
+"f": "props/m_tree_grove2_0.png",
+"ox": 68.5,
+"oy": 89.5,
+"w": 131,
+"h": 144,
+"ppt": 96
+},
+"m_tree_grove@0": {
+"f": "props/m_tree_grove_0.png",
+"ox": 74.5,
+"oy": 111.5,
+"w": 140,
+"h": 173,
+"ppt": 96
+},
+"m_tree_oak@0": {
+"f": "props/m_tree_oak_0.png",
+"ox": 39.5,
+"oy": 91.5,
+"w": 79,
+"h": 100,
+"ppt": 96
+},
+"m_tree_pine@0": {
+"f": "props/m_tree_pine_0.png",
+"ox": 42.5,
+"oy": 100.5,
+"w": 85,
+"h": 130,
+"ppt": 96
+},
+"m_tree_sakura@0": {
+"f": "props/m_tree_sakura_0.png",
+"ox": 39.5,
+"oy": 91.5,
+"w": 79,
+"h": 100,
+"ppt": 96
+},
+"m_wall_h@0": {
+"f": "props/m_wall_h_0.png",
+"ox": 50.0,
+"oy": 85.0,
+"w": 100,
+"h": 117,
+"ppt": 96
+},
+"m_wall_v@0": {
+"f": "props/m_wall_v_0.png",
+"ox": 32.0,
+"oy": 93.0,
+"w": 64,
+"h": 143,
+"ppt": 96
+},
+"s_b_archery@0": {
+"f": "props/s_b_archery_0.png",
+"ox": 78.0,
+"oy": 167.0,
+"w": 163,
+"h": 234,
+"ppt": 96
+},
+"s_b_armory@0": {
+"f": "props/s_b_armory_0.png",
+"ox": 62.0,
+"oy": 84.0,
+"w": 127,
+"h": 149,
+"ppt": 96
+},
+"s_b_barracks@0": {
+"f": "props/s_b_barracks_0.png",
+"ox": 71.0,
+"oy": 153.0,
+"w": 142,
+"h": 236,
+"ppt": 96
+},
+"s_b_farm@0": {
+"f": "props/s_b_farm_0.png",
+"ox": 65.0,
+"oy": 114.0,
+"w": 130,
+"h": 161,
+"ppt": 96
+},
+"s_b_hut@0": {
+"f": "props/s_b_hut_0.png",
+"ox": 51.0,
+"oy": 106.0,
+"w": 102,
+"h": 161,
+"ppt": 96
+},
+"s_b_tavern@0": {
+"f": "props/s_b_tavern_0.png",
+"ox": 59.0,
+"oy": 123.0,
+"w": 116,
+"h": 185,
+"ppt": 96
+},
+"s_bush_0@0": {
+"f": "props/s_bush_0_0.png",
+"ox": 25.0,
+"oy": 34.0,
+"w": 51,
+"h": 49,
+"ppt": 96
+},
+"s_bush_1@0": {
+"f": "props/s_bush_1_0.png",
+"ox": 25.0,
+"oy": 34.0,
+"w": 51,
+"h": 49,
+"ppt": 96
+},
+"s_corner@0": {
+"f": "props/s_corner_0.png",
+"ox": 66.0,
+"oy": 136.0,
+"w": 132,
+"h": 218,
+"ppt": 96
+},
+"s_gate_broken@0": {
+"f": "props/s_gate_broken_0.png",
+"ox": 79.5,
+"oy": 45.5,
+"w": 159,
+"h": 70,
+"ppt": 96
+},
+"s_gate_closed@0": {
+"f": "props/s_gate_closed_0.png",
+"ox": 116.5,
+"oy": 86.5,
+"w": 233,
+"h": 118,
+"ppt": 96
+},
+"s_gate_damaged@0": {
+"f": "props/s_gate_damaged_0.png",
+"ox": 116.5,
+"oy": 86.5,
+"w": 233,
+"h": 118,
+"ppt": 96
+},
+"s_ram_body@0": {
+"f": "props/s_ram_body_0.png",
+"ox": 47.0,
+"oy": 151.0,
+"w": 94,
+"h": 213,
+"ppt": 96
+},
+"s_ram_log@0": {
+"f": "props/s_ram_log_0.png",
+"ox": 14.0,
+"oy": 101.0,
+"w": 28,
+"h": 189,
+"ppt": 96
+},
+"s_rock_0@0": {
+"f": "props/s_rock_0_0.png",
+"ox": 24.0,
+"oy": 26.0,
+"w": 48,
+"h": 47,
+"ppt": 96
+},
+"s_rock_1@0": {
+"f": "props/s_rock_1_0.png",
+"ox": 23.0,
+"oy": 28.0,
+"w": 47,
+"h": 48,
+"ppt": 96
+},
+"s_rock_2@0": {
+"f": "props/s_rock_2_0.png",
+"ox": 30.0,
+"oy": 39.0,
+"w": 56,
+"h": 65,
+"ppt": 96
+},
+"s_rock_3@0": {
+"f": "props/s_rock_3_0.png",
+"ox": 23.0,
+"oy": 30.0,
+"w": 47,
+"h": 50,
+"ppt": 96
+},
+"s_rock_4@0": {
+"f": "props/s_rock_4_0.png",
+"ox": 41.0,
+"oy": 39.0,
+"w": 78,
+"h": 65,
+"ppt": 96
+},
+"s_siege_dock@0": {
+"f": "props/s_siege_dock_0.png",
+"ox": 64.0,
+"oy": 191.0,
+"w": 187,
+"h": 259,
+"ppt": 96
+},
+"s_siege_dock@180": {
+"f": "props/s_siege_dock_180.png",
+"ox": 123.0,
+"oy": 176.0,
+"w": 187,
+"h": 244,
+"ppt": 96
+},
+"s_siege_dock@270": {
+"f": "props/s_siege_dock_270.png",
+"ox": 66.0,
+"oy": 191.0,
+"w": 132,
+"h": 248,
+"ppt": 96
+},
+"s_siege_dock@90": {
+"f": "props/s_siege_dock_90.png",
+"ox": 66.0,
+"oy": 216.0,
+"w": 132,
+"h": 273,
+"ppt": 96
+},
+"s_siege_roll@0": {
+"f": "props/s_siege_roll_0.png",
+"ox": 64.0,
+"oy": 191.0,
+"w": 134,
+"h": 259,
+"ppt": 96
+},
+"s_siege_roll@180": {
+"f": "props/s_siege_roll_180.png",
+"ox": 70.0,
+"oy": 176.0,
+"w": 134,
+"h": 244,
+"ppt": 96
+},
+"s_siege_roll@270": {
+"f": "props/s_siege_roll_270.png",
+"ox": 66.0,
+"oy": 191.0,
+"w": 132,
+"h": 248,
+"ppt": 96
+},
+"s_siege_roll@90": {
+"f": "props/s_siege_roll_90.png",
+"ox": 66.0,
+"oy": 188.0,
+"w": 132,
+"h": 245,
+"ppt": 96
+},
+"s_t_archer@0": {
+"f": "props/s_t_archer_0.png",
+"ox": 47.0,
+"oy": 121.0,
+"w": 94,
+"h": 176,
+"ppt": 96
+},
+"s_t_cata@0": {
+"f": "props/s_t_cata_0.png",
+"ox": 69.0,
+"oy": 216.0,
+"w": 138,
+"h": 301,
+"ppt": 96
+},
+"s_t_oil@0": {
+"f": "props/s_t_oil_0.png",
+"ox": 44.0,
+"oy": 107.0,
+"w": 88,
+"h": 162,
+"ppt": 96
+},
+"s_t_xbow@0": {
+"f": "props/s_t_xbow_0.png",
+"ox": 66.0,
+"oy": 178.0,
+"w": 132,
+"h": 260,
+"ppt": 96
+},
+"s_tree_fir@0": {
+"f": "props/s_tree_fir_0.png",
+"ox": 36.5,
+"oy": 93.5,
+"w": 72,
+"h": 112,
+"ppt": 96
+},
+"s_tree_grove2@0": {
+"f": "props/s_tree_grove2_0.png",
+"ox": 68.5,
+"oy": 89.5,
+"w": 131,
+"h": 144,
+"ppt": 96
+},
+"s_tree_grove@0": {
+"f": "props/s_tree_grove_0.png",
+"ox": 74.5,
+"oy": 111.5,
+"w": 140,
+"h": 173,
+"ppt": 96
+},
+"s_tree_oak@0": {
+"f": "props/s_tree_oak_0.png",
+"ox": 39.5,
+"oy": 91.5,
+"w": 79,
+"h": 100,
+"ppt": 96
+},
+"s_tree_pine@0": {
+"f": "props/s_tree_pine_0.png",
+"ox": 42.5,
+"oy": 100.5,
+"w": 85,
+"h": 130,
+"ppt": 96
+},
+"s_tree_sakura@0": {
+"f": "props/s_tree_sakura_0.png",
+"ox": 39.5,
+"oy": 91.5,
+"w": 79,
+"h": 100,
+"ppt": 96
+},
+"s_wall_h@0": {
+"f": "props/s_wall_h_0.png",
+"ox": 50.0,
+"oy": 79.0,
+"w": 100,
+"h": 110,
+"ppt": 96
+},
+"s_wall_v@0": {
+"f": "props/s_wall_v_0.png",
+"ox": 35.0,
+"oy": 101.0,
+"w": 70,
+"h": 151,
+"ppt": 96
+}
+}
