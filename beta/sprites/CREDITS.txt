@@ -1,2 +1,2 @@
 Characters: KayKit Adventurers (Kay Lousberg, CC0). Buildings, towers, trees, rocks, gate/wall base meshes: KayKit Medieval Hexagon Pack 1.0 (Kay Lousberg, CC0, www.kaylousberg.com).
-Orc/elf/king details, siege tower, ram, bushes, walls, gate, oil cauldron and crossbow: built procedurally in Blender for this game.
+Orc/elf/king details, siege tower, ram, farm (barn, silo, field), healing hut cross, bushes, walls, gate, oil cauldron, crossbow and tower parapet: built procedurally in Blender for this game.
