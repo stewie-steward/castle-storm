@@ -25,10 +25,10 @@
 },
 "m_b_farm@0": {
 "f": "props/m_b_farm_0.png",
-"ox": 65.0,
+"ox": 76.0,
 "oy": 114.0,
-"w": 130,
-"h": 161,
+"w": 163,
+"h": 181,
 "ppt": 96
 },
 "m_b_hut@0": {
@@ -153,82 +153,82 @@
 },
 "m_siege_dock@0": {
 "f": "props/m_siege_dock_0.png",
-"ox": 64.0,
-"oy": 191.0,
-"w": 187,
-"h": 259,
+"ox": 77.0,
+"oy": 232.0,
+"w": 234,
+"h": 305,
 "ppt": 96
 },
 "m_siege_dock@180": {
 "f": "props/m_siege_dock_180.png",
-"ox": 123.0,
-"oy": 176.0,
-"w": 187,
-"h": 244,
+"ox": 157.0,
+"oy": 232.0,
+"w": 234,
+"h": 305,
 "ppt": 96
 },
 "m_siege_dock@270": {
 "f": "props/m_siege_dock_270.png",
-"ox": 66.0,
-"oy": 191.0,
-"w": 132,
-"h": 248,
+"ox": 75.0,
+"oy": 260.0,
+"w": 150,
+"h": 320,
 "ppt": 96
 },
 "m_siege_dock@90": {
 "f": "props/m_siege_dock_90.png",
-"ox": 66.0,
-"oy": 216.0,
-"w": 132,
-"h": 273,
+"ox": 75.0,
+"oy": 277.0,
+"w": 150,
+"h": 337,
 "ppt": 96
 },
 "m_siege_roll@0": {
 "f": "props/m_siege_roll_0.png",
-"ox": 64.0,
-"oy": 191.0,
-"w": 134,
-"h": 259,
+"ox": 77.0,
+"oy": 232.0,
+"w": 162,
+"h": 305,
 "ppt": 96
 },
 "m_siege_roll@180": {
 "f": "props/m_siege_roll_180.png",
-"ox": 70.0,
-"oy": 176.0,
-"w": 134,
-"h": 244,
+"ox": 85.0,
+"oy": 232.0,
+"w": 162,
+"h": 305,
 "ppt": 96
 },
 "m_siege_roll@270": {
 "f": "props/m_siege_roll_270.png",
-"ox": 66.0,
-"oy": 191.0,
-"w": 132,
-"h": 248,
+"ox": 75.0,
+"oy": 260.0,
+"w": 150,
+"h": 320,
 "ppt": 96
 },
 "m_siege_roll@90": {
 "f": "props/m_siege_roll_90.png",
-"ox": 66.0,
-"oy": 188.0,
-"w": 132,
-"h": 245,
+"ox": 75.0,
+"oy": 213.0,
+"w": 150,
+"h": 273,
 "ppt": 96
 },
 "m_t_archer@0": {
 "f": "props/m_t_archer_0.png",
-"ox": 47.0,
-"oy": 121.0,
-"w": 94,
-"h": 176,
+"ox": 46.0,
+"oy": 136.0,
+"w": 105,
+"h": 191,
 "ppt": 96
 },
 "m_t_cata@0": {
 "f": "props/m_t_cata_0.png",
 "ox": 69.0,
-"oy": 216.0,
+"oy": 169.0,
 "w": 138,
-"h": 301,
+"h": 254,
 "ppt": 96
 },
 "m_t_oil@0": {
@@ -337,10 +337,10 @@
 },
 "s_b_farm@0": {
 "f": "props/s_b_farm_0.png",
-"ox": 65.0,
+"ox": 76.0,
 "oy": 114.0,
-"w": 130,
-"h": 161,
+"w": 163,
+"h": 181,
 "ppt": 96
 },
 "s_b_hut@0": {
@@ -465,82 +465,82 @@
 },
 "s_siege_dock@0": {
 "f": "props/s_siege_dock_0.png",
-"ox": 64.0,
-"oy": 191.0,
-"w": 187,
-"h": 259,
+"ox": 77.0,
+"oy": 232.0,
+"w": 234,
+"h": 305,
 "ppt": 96
 },
 "s_siege_dock@180": {
 "f": "props/s_siege_dock_180.png",
-"ox": 123.0,
-"oy": 176.0,
-"w": 187,
-"h": 244,
+"ox": 157.0,
+"oy": 232.0,
+"w": 234,
+"h": 305,
 "ppt": 96
 },
 "s_siege_dock@270": {
 "f": "props/s_siege_dock_270.png",
-"ox": 66.0,
-"oy": 191.0,
-"w": 132,
-"h": 248,
+"ox": 75.0,
+"oy": 260.0,
+"w": 150,
+"h": 320,
 "ppt": 96
 },
 "s_siege_dock@90": {
 "f": "props/s_siege_dock_90.png",
-"ox": 66.0,
-"oy": 216.0,
-"w": 132,
-"h": 273,
+"ox": 75.0,
+"oy": 277.0,
+"w": 150,
+"h": 337,
 "ppt": 96
 },
 "s_siege_roll@0": {
 "f": "props/s_siege_roll_0.png",
-"ox": 64.0,
-"oy": 191.0,
-"w": 134,
-"h": 259,
+"ox": 77.0,
+"oy": 232.0,
+"w": 162,
+"h": 305,
 "ppt": 96
 },
 "s_siege_roll@180": {
 "f": "props/s_siege_roll_180.png",
-"ox": 70.0,
-"oy": 176.0,
-"w": 134,
-"h": 244,
+"ox": 85.0,
+"oy": 232.0,
+"w": 162,
+"h": 305,
 "ppt": 96
 },
 "s_siege_roll@270": {
 "f": "props/s_siege_roll_270.png",
-"ox": 66.0,
-"oy": 191.0,
-"w": 132,
-"h": 248,
+"ox": 75.0,
+"oy": 260.0,
+"w": 150,
+"h": 320,
 "ppt": 96
 },
 "s_siege_roll@90": {
 "f": "props/s_siege_roll_90.png",
-"ox": 66.0,
-"oy": 188.0,
-"w": 132,
-"h": 245,
+"ox": 75.0,
+"oy": 213.0,
+"w": 150,
+"h": 273,
 "ppt": 96
 },
 "s_t_archer@0": {
 "f": "props/s_t_archer_0.png",
-"ox": 47.0,
-"oy": 121.0,
-"w": 94,
-"h": 176,
+"ox": 46.0,
+"oy": 136.0,
+"w": 105,
+"h": 191,
 "ppt": 96
 },
 "s_t_cata@0": {
 "f": "props/s_t_cata_0.png",
 "ox": 69.0,
-"oy": 216.0,
+"oy": 169.0,
 "w": 138,
-"h": 301,
+"h": 254,
 "ppt": 96
 },
 "s_t_oil@0": {
@@ -621,6 +621,774 @@
 "oy": 101.0,
 "w": 70,
 "h": 151,
+"ppt": 96
+},
+"m_tt_cata@0": {
+"f": "props/m_tt_cata_0.png",
+"ox": 47.0,
+"oy": 216.0,
+"w": 106,
+"h": 170,
+"ppt": 96
+},
+"m_tt_cata@1": {
+"f": "props/m_tt_cata_1.png",
+"ox": 55.0,
+"oy": 216.0,
+"w": 112,
+"h": 170,
+"ppt": 96
+},
+"m_tt_cata@10": {
+"f": "props/m_tt_cata_10.png",
+"ox": 51.0,
+"oy": 177.0,
+"w": 133,
+"h": 131,
+"ppt": 96
+},
+"m_tt_cata@11": {
+"f": "props/m_tt_cata_11.png",
+"ox": 50.0,
+"oy": 181.0,
+"w": 150,
+"h": 135,
+"ppt": 96
+},
+"m_tt_cata@12": {
+"f": "props/m_tt_cata_12.png",
+"ox": 47.0,
+"oy": 181.0,
+"w": 153,
+"h": 135,
+"ppt": 96
+},
+"m_tt_cata@13": {
+"f": "props/m_tt_cata_13.png",
+"ox": 50.0,
+"oy": 191.0,
+"w": 150,
+"h": 145,
+"ppt": 96
+},
+"m_tt_cata@14": {
+"f": "props/m_tt_cata_14.png",
+"ox": 51.0,
+"oy": 216.0,
+"w": 133,
+"h": 170,
+"ppt": 96
+},
+"m_tt_cata@15": {
+"f": "props/m_tt_cata_15.png",
+"ox": 47.0,
+"oy": 216.0,
+"w": 102,
+"h": 170,
+"ppt": 96
+},
+"m_tt_cata@2": {
+"f": "props/m_tt_cata_2.png",
+"ox": 82.0,
+"oy": 216.0,
+"w": 133,
+"h": 170,
+"ppt": 96
+},
+"m_tt_cata@3": {
+"f": "props/m_tt_cata_3.png",
+"ox": 100.0,
+"oy": 191.0,
+"w": 150,
+"h": 145,
+"ppt": 96
+},
+"m_tt_cata@4": {
+"f": "props/m_tt_cata_4.png",
+"ox": 106.0,
+"oy": 181.0,
+"w": 153,
+"h": 135,
+"ppt": 96
+},
+"m_tt_cata@5": {
+"f": "props/m_tt_cata_5.png",
+"ox": 100.0,
+"oy": 181.0,
+"w": 150,
+"h": 135,
+"ppt": 96
+},
+"m_tt_cata@6": {
+"f": "props/m_tt_cata_6.png",
+"ox": 82.0,
+"oy": 177.0,
+"w": 133,
+"h": 131,
+"ppt": 96
+},
+"m_tt_cata@7": {
+"f": "props/m_tt_cata_7.png",
+"ox": 55.0,
+"oy": 168.0,
+"w": 102,
+"h": 136,
+"ppt": 96
+},
+"m_tt_cata@8": {
+"f": "props/m_tt_cata_8.png",
+"ox": 59.0,
+"oy": 160.0,
+"w": 106,
+"h": 134,
+"ppt": 96
+},
+"m_tt_cata@9": {
+"f": "props/m_tt_cata_9.png",
+"ox": 57.0,
+"oy": 168.0,
+"w": 112,
+"h": 136,
+"ppt": 96
+},
+"m_tt_oil@0": {
+"f": "props/m_tt_oil_0.png",
+"ox": 23.0,
+"oy": 117.0,
+"w": 46,
+"h": 67,
+"ppt": 96
+},
+"m_tt_oil@1": {
+"f": "props/m_tt_oil_1.png",
+"ox": 27.0,
+"oy": 117.0,
+"w": 54,
+"h": 74,
+"ppt": 96
+},
+"m_tt_oil@10": {
+"f": "props/m_tt_oil_10.png",
+"ox": 27.0,
+"oy": 111.0,
+"w": 56,
+"h": 72,
+"ppt": 96
+},
+"m_tt_oil@11": {
+"f": "props/m_tt_oil_11.png",
+"ox": 23.0,
+"oy": 111.0,
+"w": 57,
+"h": 72,
+"ppt": 96
+},
+"m_tt_oil@12": {
+"f": "props/m_tt_oil_12.png",
+"ox": 21.0,
+"oy": 108.0,
+"w": 55,
+"h": 65,
+"ppt": 96
+},
+"m_tt_oil@13": {
+"f": "props/m_tt_oil_13.png",
+"ox": 23.0,
+"oy": 111.0,
+"w": 57,
+"h": 72,
+"ppt": 96
+},
+"m_tt_oil@14": {
+"f": "props/m_tt_oil_14.png",
+"ox": 27.0,
+"oy": 112.0,
+"w": 56,
+"h": 73,
+"ppt": 96
+},
+"m_tt_oil@15": {
+"f": "props/m_tt_oil_15.png",
+"ox": 27.0,
+"oy": 117.0,
+"w": 54,
+"h": 74,
+"ppt": 96
+},
+"m_tt_oil@2": {
+"f": "props/m_tt_oil_2.png",
+"ox": 29.0,
+"oy": 112.0,
+"w": 56,
+"h": 73,
+"ppt": 96
+},
+"m_tt_oil@3": {
+"f": "props/m_tt_oil_3.png",
+"ox": 34.0,
+"oy": 111.0,
+"w": 57,
+"h": 72,
+"ppt": 96
+},
+"m_tt_oil@4": {
+"f": "props/m_tt_oil_4.png",
+"ox": 34.0,
+"oy": 108.0,
+"w": 55,
+"h": 65,
+"ppt": 96
+},
+"m_tt_oil@5": {
+"f": "props/m_tt_oil_5.png",
+"ox": 34.0,
+"oy": 111.0,
+"w": 57,
+"h": 72,
+"ppt": 96
+},
+"m_tt_oil@6": {
+"f": "props/m_tt_oil_6.png",
+"ox": 29.0,
+"oy": 111.0,
+"w": 56,
+"h": 72,
+"ppt": 96
+},
+"m_tt_oil@7": {
+"f": "props/m_tt_oil_7.png",
+"ox": 27.0,
+"oy": 109.0,
+"w": 54,
+"h": 66,
+"ppt": 96
+},
+"m_tt_oil@8": {
+"f": "props/m_tt_oil_8.png",
+"ox": 23.0,
+"oy": 110.0,
+"w": 46,
+"h": 62,
+"ppt": 96
+},
+"m_tt_oil@9": {
+"f": "props/m_tt_oil_9.png",
+"ox": 27.0,
+"oy": 109.0,
+"w": 54,
+"h": 66,
+"ppt": 96
+},
+"m_tt_xbow@0": {
+"f": "props/m_tt_xbow_0.png",
+"ox": 55.0,
+"oy": 177.0,
+"w": 110,
+"h": 105,
+"ppt": 96
+},
+"m_tt_xbow@1": {
+"f": "props/m_tt_xbow_1.png",
+"ox": 56.0,
+"oy": 173.0,
+"w": 103,
+"h": 101,
+"ppt": 96
+},
+"m_tt_xbow@10": {
+"f": "props/m_tt_xbow_10.png",
+"ox": 35.0,
+"oy": 156.0,
+"w": 84,
+"h": 86,
+"ppt": 96
+},
+"m_tt_xbow@11": {
+"f": "props/m_tt_xbow_11.png",
+"ox": 42.0,
+"oy": 168.0,
+"w": 95,
+"h": 105,
+"ppt": 96
+},
+"m_tt_xbow@12": {
+"f": "props/m_tt_xbow_12.png",
+"ox": 42.0,
+"oy": 176.0,
+"w": 99,
+"h": 112,
+"ppt": 96
+},
+"m_tt_xbow@13": {
+"f": "props/m_tt_xbow_13.png",
+"ox": 42.0,
+"oy": 176.0,
+"w": 95,
+"h": 104,
+"ppt": 96
+},
+"m_tt_xbow@14": {
+"f": "props/m_tt_xbow_14.png",
+"ox": 35.0,
+"oy": 170.0,
+"w": 84,
+"h": 91,
+"ppt": 96
+},
+"m_tt_xbow@15": {
+"f": "props/m_tt_xbow_15.png",
+"ox": 47.0,
+"oy": 173.0,
+"w": 103,
+"h": 101,
+"ppt": 96
+},
+"m_tt_xbow@2": {
+"f": "props/m_tt_xbow_2.png",
+"ox": 49.0,
+"oy": 169.0,
+"w": 84,
+"h": 90,
+"ppt": 96
+},
+"m_tt_xbow@3": {
+"f": "props/m_tt_xbow_3.png",
+"ox": 53.0,
+"oy": 176.0,
+"w": 95,
+"h": 104,
+"ppt": 96
+},
+"m_tt_xbow@4": {
+"f": "props/m_tt_xbow_4.png",
+"ox": 57.0,
+"oy": 176.0,
+"w": 99,
+"h": 112,
+"ppt": 96
+},
+"m_tt_xbow@5": {
+"f": "props/m_tt_xbow_5.png",
+"ox": 53.0,
+"oy": 168.0,
+"w": 95,
+"h": 105,
+"ppt": 96
+},
+"m_tt_xbow@6": {
+"f": "props/m_tt_xbow_6.png",
+"ox": 49.0,
+"oy": 156.0,
+"w": 84,
+"h": 86,
+"ppt": 96
+},
+"m_tt_xbow@7": {
+"f": "props/m_tt_xbow_7.png",
+"ox": 56.0,
+"oy": 162.0,
+"w": 103,
+"h": 94,
+"ppt": 96
+},
+"m_tt_xbow@8": {
+"f": "props/m_tt_xbow_8.png",
+"ox": 55.0,
+"oy": 162.0,
+"w": 110,
+"h": 98,
+"ppt": 96
+},
+"m_tt_xbow@9": {
+"f": "props/m_tt_xbow_9.png",
+"ox": 47.0,
+"oy": 162.0,
+"w": 103,
+"h": 94,
+"ppt": 96
+},
+"s_tt_cata@0": {
+"f": "props/s_tt_cata_0.png",
+"ox": 47.0,
+"oy": 216.0,
+"w": 106,
+"h": 170,
+"ppt": 96
+},
+"s_tt_cata@1": {
+"f": "props/s_tt_cata_1.png",
+"ox": 55.0,
+"oy": 216.0,
+"w": 112,
+"h": 170,
+"ppt": 96
+},
+"s_tt_cata@10": {
+"f": "props/s_tt_cata_10.png",
+"ox": 51.0,
+"oy": 177.0,
+"w": 133,
+"h": 131,
+"ppt": 96
+},
+"s_tt_cata@11": {
+"f": "props/s_tt_cata_11.png",
+"ox": 50.0,
+"oy": 181.0,
+"w": 150,
+"h": 135,
+"ppt": 96
+},
+"s_tt_cata@12": {
+"f": "props/s_tt_cata_12.png",
+"ox": 47.0,
+"oy": 181.0,
+"w": 153,
+"h": 135,
+"ppt": 96
+},
+"s_tt_cata@13": {
+"f": "props/s_tt_cata_13.png",
+"ox": 50.0,
+"oy": 191.0,
+"w": 150,
+"h": 145,
+"ppt": 96
+},
+"s_tt_cata@14": {
+"f": "props/s_tt_cata_14.png",
+"ox": 51.0,
+"oy": 216.0,
+"w": 133,
+"h": 170,
+"ppt": 96
+},
+"s_tt_cata@15": {
+"f": "props/s_tt_cata_15.png",
+"ox": 47.0,
+"oy": 216.0,
+"w": 102,
+"h": 170,
+"ppt": 96
+},
+"s_tt_cata@2": {
+"f": "props/s_tt_cata_2.png",
+"ox": 82.0,
+"oy": 216.0,
+"w": 133,
+"h": 170,
+"ppt": 96
+},
+"s_tt_cata@3": {
+"f": "props/s_tt_cata_3.png",
+"ox": 100.0,
+"oy": 191.0,
+"w": 150,
+"h": 145,
+"ppt": 96
+},
+"s_tt_cata@4": {
+"f": "props/s_tt_cata_4.png",
+"ox": 106.0,
+"oy": 181.0,
+"w": 153,
+"h": 135,
+"ppt": 96
+},
+"s_tt_cata@5": {
+"f": "props/s_tt_cata_5.png",
+"ox": 100.0,
+"oy": 181.0,
+"w": 150,
+"h": 135,
+"ppt": 96
+},
+"s_tt_cata@6": {
+"f": "props/s_tt_cata_6.png",
+"ox": 82.0,
+"oy": 177.0,
+"w": 133,
+"h": 131,
+"ppt": 96
+},
+"s_tt_cata@7": {
+"f": "props/s_tt_cata_7.png",
+"ox": 55.0,
+"oy": 168.0,
+"w": 102,
+"h": 136,
+"ppt": 96
+},
+"s_tt_cata@8": {
+"f": "props/s_tt_cata_8.png",
+"ox": 59.0,
+"oy": 160.0,
+"w": 106,
+"h": 134,
+"ppt": 96
+},
+"s_tt_cata@9": {
+"f": "props/s_tt_cata_9.png",
+"ox": 57.0,
+"oy": 168.0,
+"w": 112,
+"h": 136,
+"ppt": 96
+},
+"s_tt_oil@0": {
+"f": "props/s_tt_oil_0.png",
+"ox": 23.0,
+"oy": 117.0,
+"w": 46,
+"h": 67,
+"ppt": 96
+},
+"s_tt_oil@1": {
+"f": "props/s_tt_oil_1.png",
+"ox": 27.0,
+"oy": 117.0,
+"w": 54,
+"h": 74,
+"ppt": 96
+},
+"s_tt_oil@10": {
+"f": "props/s_tt_oil_10.png",
+"ox": 27.0,
+"oy": 111.0,
+"w": 56,
+"h": 72,
+"ppt": 96
+},
+"s_tt_oil@11": {
+"f": "props/s_tt_oil_11.png",
+"ox": 23.0,
+"oy": 111.0,
+"w": 57,
+"h": 72,
+"ppt": 96
+},
+"s_tt_oil@12": {
+"f": "props/s_tt_oil_12.png",
+"ox": 21.0,
+"oy": 108.0,
+"w": 55,
+"h": 65,
+"ppt": 96
+},
+"s_tt_oil@13": {
+"f": "props/s_tt_oil_13.png",
+"ox": 23.0,
+"oy": 111.0,
+"w": 57,
+"h": 72,
+"ppt": 96
+},
+"s_tt_oil@14": {
+"f": "props/s_tt_oil_14.png",
+"ox": 27.0,
+"oy": 112.0,
+"w": 56,
+"h": 73,
+"ppt": 96
+},
+"s_tt_oil@15": {
+"f": "props/s_tt_oil_15.png",
+"ox": 27.0,
+"oy": 117.0,
+"w": 54,
+"h": 74,
+"ppt": 96
+},
+"s_tt_oil@2": {
+"f": "props/s_tt_oil_2.png",
+"ox": 29.0,
+"oy": 112.0,
+"w": 56,
+"h": 73,
+"ppt": 96
+},
+"s_tt_oil@3": {
+"f": "props/s_tt_oil_3.png",
+"ox": 34.0,
+"oy": 111.0,
+"w": 57,
+"h": 72,
+"ppt": 96
+},
+"s_tt_oil@4": {
+"f": "props/s_tt_oil_4.png",
+"ox": 34.0,
+"oy": 108.0,
+"w": 55,
+"h": 65,
+"ppt": 96
+},
+"s_tt_oil@5": {
+"f": "props/s_tt_oil_5.png",
+"ox": 34.0,
+"oy": 111.0,
+"w": 57,
+"h": 72,
+"ppt": 96
+},
+"s_tt_oil@6": {
+"f": "props/s_tt_oil_6.png",
+"ox": 29.0,
+"oy": 111.0,
+"w": 56,
+"h": 72,
+"ppt": 96
+},
+"s_tt_oil@7": {
+"f": "props/s_tt_oil_7.png",
+"ox": 27.0,
+"oy": 109.0,
+"w": 54,
+"h": 66,
+"ppt": 96
+},
+"s_tt_oil@8": {
+"f": "props/s_tt_oil_8.png",
+"ox": 23.0,
+"oy": 110.0,
+"w": 46,
+"h": 62,
+"ppt": 96
+},
+"s_tt_oil@9": {
+"f": "props/s_tt_oil_9.png",
+"ox": 27.0,
+"oy": 109.0,
+"w": 54,
+"h": 66,
+"ppt": 96
+},
+"s_tt_xbow@0": {
+"f": "props/s_tt_xbow_0.png",
+"ox": 55.0,
+"oy": 177.0,
+"w": 110,
+"h": 105,
+"ppt": 96
+},
+"s_tt_xbow@1": {
+"f": "props/s_tt_xbow_1.png",
+"ox": 56.0,
+"oy": 173.0,
+"w": 103,
+"h": 101,
+"ppt": 96
+},
+"s_tt_xbow@10": {
+"f": "props/s_tt_xbow_10.png",
+"ox": 35.0,
+"oy": 156.0,
+"w": 84,
+"h": 86,
+"ppt": 96
+},
+"s_tt_xbow@11": {
+"f": "props/s_tt_xbow_11.png",
+"ox": 42.0,
+"oy": 168.0,
+"w": 95,
+"h": 105,
+"ppt": 96
+},
+"s_tt_xbow@12": {
+"f": "props/s_tt_xbow_12.png",
+"ox": 42.0,
+"oy": 176.0,
+"w": 99,
+"h": 112,
+"ppt": 96
+},
+"s_tt_xbow@13": {
+"f": "props/s_tt_xbow_13.png",
+"ox": 42.0,
+"oy": 176.0,
+"w": 95,
+"h": 104,
+"ppt": 96
+},
+"s_tt_xbow@14": {
+"f": "props/s_tt_xbow_14.png",
+"ox": 35.0,
+"oy": 170.0,
+"w": 84,
+"h": 91,
+"ppt": 96
+},
+"s_tt_xbow@15": {
+"f": "props/s_tt_xbow_15.png",
+"ox": 47.0,
+"oy": 173.0,
+"w": 103,
+"h": 101,
+"ppt": 96
+},
+"s_tt_xbow@2": {
+"f": "props/s_tt_xbow_2.png",
+"ox": 49.0,
+"oy": 169.0,
+"w": 84,
+"h": 90,
+"ppt": 96
+},
+"s_tt_xbow@3": {
+"f": "props/s_tt_xbow_3.png",
+"ox": 53.0,
+"oy": 176.0,
+"w": 95,
+"h": 104,
+"ppt": 96
+},
+"s_tt_xbow@4": {
+"f": "props/s_tt_xbow_4.png",
+"ox": 57.0,
+"oy": 176.0,
+"w": 99,
+"h": 112,
+"ppt": 96
+},
+"s_tt_xbow@5": {
+"f": "props/s_tt_xbow_5.png",
+"ox": 53.0,
+"oy": 168.0,
+"w": 95,
+"h": 105,
+"ppt": 96
+},
+"s_tt_xbow@6": {
+"f": "props/s_tt_xbow_6.png",
+"ox": 49.0,
+"oy": 156.0,
+"w": 84,
+"h": 86,
+"ppt": 96
+},
+"s_tt_xbow@7": {
+"f": "props/s_tt_xbow_7.png",
+"ox": 56.0,
+"oy": 162.0,
+"w": 103,
+"h": 94,
+"ppt": 96
+},
+"s_tt_xbow@8": {
+"f": "props/s_tt_xbow_8.png",
+"ox": 55.0,
+"oy": 162.0,
+"w": 110,
+"h": 98,
+"ppt": 96
+},
+"s_tt_xbow@9": {
+"f": "props/s_tt_xbow_9.png",
+"ox": 47.0,
+"oy": 162.0,
+"w": 103,
+"h": 94,
 "ppt": 96
 }
 }
