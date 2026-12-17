@@ -148,35 +148,52 @@
   // ---------- leaderboard ----------
   let board = []; const BOARD_MAX = 20;
   try { const raw = JSON.parse(localStorage.getItem('stormcastle-board') || '[]'); board = Array.isArray(raw) ? raw.filter(r => r && typeof r.score === 'number' && typeof r.id === 'number') : [];
-    for (const r of board) if (r.code && !/^SC6\./.test(r.code)) r.code = null; /* codes from earlier rules cannot be replayed */ } catch (e) { board = []; }
+    /* codes of other rules versions stay (copy only, no play button) */ } catch (e) { board = []; }
   const trimBoard = () => { if (board.length > BOARD_MAX) board = board.sort((a, b) => b.score - a.score).slice(0, BOARD_MAX); };
   trimBoard();
-  const saveBoard = () => { try { localStorage.setItem('stormcastle-board', JSON.stringify(board)); } catch (e) {} };
+  let boardWarn = '';          // set when the browser refuses to store the leaderboard (storage full or blocked)
+  const saveBoard = () => {
+    boardWarn = '';
+    try { localStorage.setItem('stormcastle-board', JSON.stringify(board)); return; } catch (e) {}
+    // storage full: drop the replay codes, longest first, until it fits
+    const by = board.filter(r => r.code).sort((a, b) => b.code.length - a.code.length);
+    for (const r of by) { delete r.code; boardWarn = 'The browser storage is full: some replay codes could not be kept.'; try { localStorage.setItem('stormcastle-board', JSON.stringify(board)); return; } catch (e) {} }
+    boardWarn = 'The browser refuses to store the leaderboard on this device (storage blocked or full), it is kept until you close the page.';
+  };
   const esc = t => String(t).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
   const COPY_ICON = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"><rect x="8" y="8" width="12" height="13" rx="2"/><path d="M16 8V5a2 2 0 0 0-2-2H6a2 2 0 0 0-2 2v10a2 2 0 0 0 2 2h2"/></svg>';
   const CHECK_ICON = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12.5l4.5 4.5L19 7"/></svg>';
   // every number shown to the player is a whole number (hp is a float in the rules, e.g. 880.0000000000001)
   const hpN = v => v <= 0 ? 0 : Math.max(1, Math.round(v - 1e-6));
   const fmt = s => Math.floor(s / 60) + ':' + String(Math.floor(s % 60)).padStart(2, '0');
+  // copy to the clipboard: async API, else a hidden textarea + execCommand (older iOS, no secure context). If both fail the code is shown in a box, selected, so it can be copied by hand
   function copyTo(txt, done) {
     try { if (navigator.clipboard && navigator.clipboard.writeText) { navigator.clipboard.writeText(txt).then(done, fb); return; } } catch (e) {}
     fb();
     function fb() {
+      let ok = false;
       const ta = document.createElement('textarea'); ta.value = txt; ta.readOnly = true; ta.style.cssText = 'position:fixed;left:-9999px;top:0;opacity:0';
       document.body.appendChild(ta);
-      try { ta.focus(); ta.select(); ta.setSelectionRange(0, 99999); if (document.execCommand('copy')) done(); } catch (e) {}
+      try { ta.focus(); ta.select(); ta.setSelectionRange(0, ta.value.length); ok = document.execCommand('copy'); } catch (e) {}
       document.body.removeChild(ta);
+      if (ok) done(); else showCopyBox(txt);
     }
+  }
+  function showCopyBox(txt) {
+    const box = document.createElement('div'); box.style.cssText = 'position:fixed;inset:0;z-index:99;background:rgba(0,0,0,.8);display:flex;align-items:center;justify-content:center;padding:16px';
+    box.innerHTML = '<div style="background:#10151c;border:1px solid #2c3948;border-radius:12px;padding:14px;max-width:520px;width:100%;color:#e8eef5;font:14px system-ui,sans-serif"><div style="margin-bottom:8px">The browser did not allow copying. The code is selected below: press and hold it, then choose Copy.</div><textarea readonly style="width:100%;height:40vh;background:#0b0f14;color:inherit;border:1px solid #2c3948;border-radius:8px;padding:8px;font:12px/1.3 ui-monospace,monospace;word-break:break-all;box-sizing:border-box"></textarea><div style="margin:6px 0;font-size:12px;opacity:.7">' + txt.length + ' characters</div><button style="padding:8px 16px;border-radius:8px;border:0;background:#2c3948;color:inherit;font:inherit">Close</button></div>';
+    const ta = box.querySelector('textarea'); ta.value = txt; box.querySelector('button').onclick = () => document.body.removeChild(box);
+    document.body.appendChild(box); ta.focus(); ta.select(); try { ta.setSelectionRange(0, ta.value.length); } catch (e) {}
   }
   function renderBoard(meId, target) {
     const el = target || document.getElementById('board');
-    el.innerHTML = '<h2>Leaderboard (best 20, saved on this device)</h2>';
+    el.innerHTML = '<h2>Leaderboard (best 20, saved on this device)</h2>' + (boardWarn ? '<div class="r"><span></span><span class="dt" style="color:#ff8a80">' + esc(boardWarn) + '</span></div>' : '');
     const top = board.slice().sort((a, b) => b.score - a.score).slice(0, BOARD_MAX);
     if (!top.length) { el.innerHTML += '<div class="r"><span></span><span class="dt">No games yet</span></div>'; return; }
     top.forEach((r, i) => {
       const rk = S.rankOf(i + 1), d = document.createElement('div'); d.className = 'r' + (r.id === meId ? ' me' : '');
       d.innerHTML = '<span>' + (i + 1) + '.</span><span><span class="nm">' + esc(r.name || 'King') + '</span><span class="rk">' + '★'.repeat(rk.stars) + ' ' + rk.name + '</span></span><b>' + r.score + '</b>' +
-        (r.code ? '<button class="pl" aria-label="Watch replay">▶</button>' : '<span></span>') +
+        (r.code && r.code.indexOf('SC6.') === 0 ? '<button class="pl" aria-label="Watch replay">▶</button>' : '<span></span>') +
         (r.code ? '<button class="cp" aria-label="Copy replay code">' + COPY_ICON + '</button>' : '') +
         '<span class="dt">' + fmt(r.t) + ', ' + r.kills + ' kills' + (r.bosses ? ', ' + r.bosses + ' boss' : '') + ', ' + (r.diff || 'normal') + '</span>';
       const pl = d.querySelector('.pl'); if (pl) pl.onclick = () => startReplay(r.code);
@@ -193,8 +210,9 @@
     document.getElementById('msgP').textContent = 'You held the castle for ' + fmt(t) + '.';
     const line = (a, b, c) => '<div class="row2 ' + (c || '') + '"><span>' + a + '</span><span>' + b + '</span></div>';
     document.getElementById('score').innerHTML = line('Time (' + Math.floor(t) + ' s x ' + S.SCORE.perSecond + ')', Math.floor(t) * S.SCORE.perSecond) + line('Kills (' + g.kills + ' x ' + S.SCORE.perKill + ')', g.kills * S.SCORE.perKill) + (g.bossKills ? line('Siege towers (' + g.bossKills + ' x ' + S.SCORE.perBoss + ')', g.bossKills * S.SCORE.perBoss) : '') + line('Score', sc, 'tot') +
-      '<div style="margin-top:10px;color:var(--muted);font-size:12px">Replay code (seed + your moves)</div><textarea id="code" readonly></textarea><div style="display:flex;gap:8px;margin-top:6px"><button class="mini" id="copyBtn">Copy code</button><button class="mini" id="watchBtn">Watch replay</button></div>';
+      '<div style="margin-top:10px;color:var(--muted);font-size:12px">Replay code (seed + your moves), <span id="codeLen"></span></div><textarea id="code" readonly></textarea><div style="display:flex;gap:8px;margin-top:6px"><button class="mini" id="copyBtn">Copy code</button><button class="mini" id="watchBtn">Watch replay</button></div>';
     const ta = document.getElementById('code'); ta.value = code; ta.onfocus = () => ta.select();
+    document.getElementById('codeLen').textContent = code.length + ' characters' + (code.length > 60000 ? ' - too long for one GitHub comment (65,536), attach it as a file' : '');
     document.getElementById('copyBtn').onclick = ev => copyTo(code, () => { ev.target.textContent = 'Copied'; setTimeout(() => { ev.target.textContent = 'Copy code'; }, 1500); });
     document.getElementById('watchBtn').onclick = () => startReplay(code);
     renderBoard(row.id);
@@ -829,7 +847,7 @@
     canContinue: () => !!g && !rep && g.tick > 0 && !g.over,
     play: () => start(),
     renderBoard: (el, id) => renderBoard(id, el),
-    loadReplay: code => { const rp = S.decodeReplay(code); return rp ? { label: rp.name + ', ' + rp.difficulty + ', ' + fmt(rp.end / 60) } : { err: 'This is not a valid replay code.' }; },
+    loadReplay: code => { const dr = S.decodeReplayWhy(code), rp = dr.rp; return rp ? { label: rp.name + ', ' + rp.difficulty + ', ' + fmt(rp.end / 60) } : { err: dr.err, href: dr.href, hrefText: dr.hrefText }; },
     watchReplay: code => startReplay(code),
     deviceInfo: dbgText,
     onOpen: () => setPause('menu', true), onClose: () => setPause('menu', false)

@@ -189,6 +189,19 @@ t('bad replay codes are rejected', () => {
   for (const c of ['', 'x', 'SC6.a.b.c.d', 'SC6.zz.Name.10.nightmare.', 'SC6.1.Na.me.10.normal.', 'SC6.1.Name.10.normal.zz', 'CS2.1.Name.10.normal.', 'SC2.1.Name.10.normal.', 'SC1.1.Name.10.normal.']) assert.equal(Sim.decodeReplay(c), null, c);
   assert(Sim.decodeReplay('SC6.1.Name.10.normal.0:b0B_a:g_b:u2'));
 });
+t('replay load says why: other games, version, cut off, messy paste', () => {
+  const OWN = 'SC6.1.Ann.0.normal.', A = 'SC6.1.Ann.0.normal.', B = 'CS7.1.Ann.0.normal.normal.', C = 'CS1.1.2n.Cy.0.l.normal.';
+  const why = c => Sim.decodeReplayWhy(c);
+  for (const [c, name] of [[A, 'Storm Castle'], [B, 'Conquering Settlers'], [C, 'Col Strat']]) {
+    const r = why(c); if (c === OWN) { assert(r.rp, 'own code readable'); continue; }
+    assert(r.err && r.err.includes(name) && /^https:/.test(r.href), name + ' code is named: ' + r.err);
+  }
+  const own = Sim.encodeReplay(mk(), 'Ann');
+  assert(why('  Code: "' + own.slice(0, 15) + '\n' + own.slice(15) + '".  ').rp, 'quotes, line breaks, a leading word and a full stop are ignored');
+  assert(/older or newer|does not look|incomplete/.test(why(OWN.replace(/^(CS|SC)\d+/, m => m[0] + m[1] + '99')).err), 'another version says so');
+  assert(why('').err && why('hello').err, 'nonsense gives a message');
+  assert(/characters pasted/.test(why('hello').err), 'says how much was pasted');
+});
 t('score = 10 per second + 5 per kill + 100 per siege tower', () => {
   const g = mk(); run(g, 12); g.kills = 3; assert.equal(Sim.score(g), 120 + 15); g.bossKills = 2; assert.equal(Sim.score(g), 120 + 15 + 200);
 });
