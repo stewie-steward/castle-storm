@@ -59,15 +59,17 @@ An archer tower (60) therefore costs 35, 55, 80, 110, 145, 185, 240 and 300. Sel
 
 Enemy HP grows by 1/400 per second survived. The swarm budget is (0.4 + 0.009 per second survived) per second, times the difficulty. **Late game** (`LATE` in sim.js): after 10:00 every enemy also gets extra HP (+0.8 x u^2) and extra damage (+0.5 x u^2), u = minutes after 10:00 divided by 10, so the swarms keep outgrowing a castle that is already maxed out (no special event, just the curve; chart in `docs/enemy-curve.svg`). 2/3 of all swarms spawn in the south (front), 1/9 each in the north and on both flanks. Gate 1000 HP (repair +300 for 40 gold, rebuild 150 gold), king 400 HP (he fights back: 10 damage, range 1.3).
 
-## Settings (gear button)
-- **Theme**: Medieval (stone walls, English castle) or Samurai (wooden walls, Japanese castle). Remembered on the device.
-- **Difficulty**: Easy / Normal / Hard = swarm budget x0.75 / x1 / x1.3. Applies to the next game.
-- **Name** for the leaderboard and replay codes (letters and digits).
-- **Replay**: paste a replay code to watch a game. **Restart now** starts a fresh game. **Device info** helps with bug reports.
-The settings, the leaderboard and the trophy button pause the game, and so does a hidden tab.
+## Settings
+- **Game**: leaderboard **name** (letters and digits) and **difficulty** (Easy / Normal / Hard = swarm budget x0.75 / x1 / x1.3, applies to the next game).
+- **Replay**: paste a replay code, check it and watch the game.
+- **Video**: **Art style** Medieval (stone walls, English castle) or Samurai (wooden walls, Japanese castle), remembered on the device.
+The menu, the leaderboard and the end screen pause the game, and so does a hidden tab.
+
+## Main menu
+The game opens on the main menu: **Play** (new singleplayer game), **Continue** (the running game), **Join** and **Host** (multiplayer, greyed out for now), **Leaderboard**, **Settings** and **Quit** (back to the hub when played from there; otherwise it closes the tab where the browser allows it and shows a goodbye screen when not). The menu button in the game opens it again and pauses the game. Settings has five tabs (Game, Replay, General, Audio, Video); changes are applied with **Save**, **Reset** restores the defaults, the back arrow discards. Audio is greyed out until the game has sound. Video has **Show FPS** and **Battery saver** (draws at most 30 frames per second and at lower pixel density; the game rules are not affected). Settings > General: **Restart game** reloads the app, **Device info** helps with bug reports, **Delete save data** removes this game's data from the device after a confirmation.
 
 ## Score and leaderboard
-Score = 10 per second survived + 5 per kill + 100 per boss destroyed. Every finished game goes on the leaderboard (trophy button, best 20, kept in `localStorage` on the device; Safari and the home-screen app each have their own board). Ranks: 1st Emperor, 2nd and 3rd Duke, the rest Knight.
+Score = 10 per second survived + 5 per kill + 100 per boss destroyed. Every finished game goes on the leaderboard (main menu, best 20, kept in `localStorage` on the device; Safari and the home-screen app each have their own board). Ranks: 1st Emperor, 2nd and 3rd Duke, the rest Knight.
 
 ## Replays
 Every game is reproducible from its **replay code** (`SC6.<seed>.<name>.<end tick>.<difficulty>.<moves>`) shown on the end screen and in the leaderboard (copy button, play button). The replay player has 1x / 2x / 4x and pause. Codes only work with the same rules version: a balance change makes old codes invalid. The theme is not part of the code (replays show in your current theme).

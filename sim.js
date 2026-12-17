@@ -724,21 +724,51 @@
     const mv = g.log.map(e => e[0].toString(36) + ':' + e[1] + (e[1] === 'g' ? '' : e[2].toString(36)) + e[3]).join('_');
     return ['SC6', g.seed.toString(36), nm, g.tick.toString(36), g.difficulty, mv].join('.');
   }
-  function decodeReplay(code) {
-    const p = String(code || '').trim().split('.');
-    if (p.length !== 6 || p[0] !== 'SC6') return null;
+  // ---- shared by the three games (the same text sits in each sim.js): clean up pasted replay text and recognise the code of another game ----
+  const GAME_ID = 'storm', SITE = 'https://stewie-steward.github.io/', OTHERS = { settlers: ['Conquering Settlers', 'conquering-settlers/'], storm: ['Storm Castle', 'storm-castle/'], strat: ['Col Strat', 'col-strat/'] };
+  // spaces, line breaks, quotes, back ticks and zero-width characters (from a chat, a mail or an issue) are dropped; so are a leading word ("Code: ...") and a trailing full stop or bracket
+  function cleanReplayText(code) {
+    let txt = String(code == null ? '' : code).replace(/[\s"'`\u200b-\u200d\ufeff\u2018\u2019\u201c\u201d]/g, '');
+    const at = txt.search(/(CS|SC)\d+\./); if (at > 0) txt = txt.slice(at);
+    return txt.replace(/[,;:)\]]+$/, '');
+  }
+  // which game wrote this code? Settlers: CSn + 6 more parts, the 6th is the map size. Col Strat: CS1 + 7 parts, the 6th is w or l. Storm Castle: SCn + 5 parts.
+  function gameOfCode(p) {
+    if (/^SC\d+$/.test(p[0])) return 'storm';
+    if (/^CS\d+$/.test(p[0])) { if (p[5] === 'w' || p[5] === 'l') return 'strat'; if (/^(small|normal|large)$/.test(p[5])) return 'settlers'; }
+    return null;
+  }
+  // an error with a link when the code belongs to another game, else null
+  function foreignCode(p) {
+    const w = gameOfCode(p); if (!w || w === GAME_ID) return null;
+    const o = OTHERS[w]; return { err: 'This is a ' + o[0] + ' replay code (' + p[0] + '), not a code of this game. It only plays in ' + o[0] + '.', href: SITE + o[1], hrefText: 'Open ' + o[0] };
+  }
+  // decodeReplayWhy(code) -> { rp } or { err, href?, hrefText? }; decodeReplay(code) -> rp or null
+  function decodeReplayWhy(code) {
+    const txt = cleanReplayText(code);
+    if (!txt) return { err: 'Paste a replay code first.' };
+    const p = txt.split('.'); if (p.length === 7 && p[6] === '') p.pop();          // a full stop after the code
+    const fr = foreignCode(p); if (fr) return fr;
+    const m0 = /^SC(\d+)$/.exec(p[0]);
+    if (!m0) return { err: 'This does not look like a replay code (it starts with SC6., ' + txt.length + ' characters pasted, it begins "' + txt.slice(0, 12) + '").' };
+    if (p[0] !== 'SC6') return { err: 'This code was recorded with an older or newer version of the game (' + p[0] + ', this one plays SC6). Replays only run in the version they were recorded in.' };
+    if (p.length !== 6) return { err: 'The code is incomplete or has a stray dot: it has ' + p.length + ' parts, it needs 6 (SC6.seed.name.end.difficulty.moves), ' + txt.length + ' characters pasted. Copy it again with the Copy code button.' };
     const seed = parseInt(p[1], 36), end = parseInt(p[3], 36);
-    if (!isFinite(seed) || !isFinite(end) || !DIFFICULTY[p[4]] || !/^[A-Za-z0-9]{1,12}$/.test(p[2])) return null;
-    const ev = [];
-    if (p[5]) for (const tok of p[5].split('_')) {
-      const m = /^([0-9a-z]+):([bsgu])([0-9a-z]?)([A-Za-z]?)$/.exec(tok); if (!m) return null;
+    if (!isFinite(seed) || !isFinite(end)) return { err: 'The seed or the end time in the code is not readable.' };
+    if (!DIFFICULTY[p[4]]) return { err: 'Unknown difficulty "' + p[4] + '" in the code.' };
+    if (!/^[A-Za-z0-9]{1,12}$/.test(p[2])) return { err: 'The name in the code is not valid.' };
+    const ev = [], toks = p[5] ? p[5].split('_') : [];
+    for (let i = 0; i < toks.length; i++) {
+      const tok = toks[i], m = /^([0-9a-z]+):([bsgu])([0-9a-z]?)([A-Za-z]?)$/.exec(tok);
+      if (!m) return { err: 'Move ' + (i + 1) + ' of ' + toks.length + ' ("' + tok.slice(0, 24) + '") is not readable' + (i === toks.length - 1 ? ' - the code may have been cut off at the end, copy it again.' : '.') };
       const t = parseInt(m[1], 36);
       if (m[2] === 'g') ev.push([t, { a: 'g' }]);
       else if (m[2] === 's' || m[2] === 'u') ev.push([t, { a: m[2], s: parseInt(m[3], 36) }]);
       else ev.push([t, { a: 'b', s: parseInt(m[3], 36), k: m[4] }]);
     }
-    return { seed, end, name: p[2], difficulty: p[4], events: ev };
+    return { rp: { seed, end, name: p[2], difficulty: p[4], events: ev } };
   }
+  function decodeReplay(code) { const r = decodeReplayWhy(code); return r.rp || null; }
   function newReplay(rp) { return { rp, g: newGame({ seed: rp.seed, difficulty: rp.difficulty }), next: 0 }; }
   function replayTick(r) {
     const g = r.g, ev = r.rp.events;
@@ -760,6 +790,6 @@
   const rankOf = place => place === 1 ? RANKS[0] : place <= 3 ? RANKS[1] : RANKS[2];
 
   const api = { VERSION, DT, W, H, CASTLE, WT, GATE, KING_POS, WOOD, TUP, BSLOTS, TSLOTS, NB, NT, NS, BIGORDER, MAXLVL, DMG_TABLE, BOSS, capOf, upgCost, baseCost, itemAt, isBig, healMul, nextBoss, spawnBoss, WALLS, GATEBOX, BUILD, BORDER, TOWER, TORDER, FRIEND, ENEMY, EORDER, HEAL, DIFFICULTY, SCORE, START_GOLD, GATE_HP, KING_HP,
-    newGame, tick, act, apply, gateCost, income, towMul, soldMul, score, secs, encodeReplay, decodeReplay, newReplay, replayTick, hash, rankOf, RANKS, mulberry32, inCastle, waypoint, inWood, POSTS, NWALLPOSTS, towerTarget, TUNE, LADDER, LATE, FRONT, hpScale, dmgScale };
+    newGame, tick, act, apply, gateCost, income, towMul, soldMul, score, secs, encodeReplay, decodeReplay, decodeReplayWhy, newReplay, replayTick, hash, rankOf, RANKS, mulberry32, inCastle, waypoint, inWood, POSTS, NWALLPOSTS, towerTarget, TUNE, LADDER, LATE, FRONT, hpScale, dmgScale };
   if (typeof module !== 'undefined' && module.exports) module.exports = api; else root.Sim = api;
 })(typeof self !== 'undefined' ? self : this);
