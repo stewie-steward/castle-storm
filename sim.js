@@ -4,7 +4,7 @@
   'use strict';
   const DT = 1 / 60;
   const W = 12, H = 18;
-  const VERSION = 'rules 6';
+  const VERSION = 'rules 6', CODE = 'SC6';          // replay codes of this rules version start with CODE
 
   // ---- map (tile units) ----
   const CASTLE = { x0: 2.5, y0: 5, x1: 9.5, y1: 13 };      // wall centre lines
@@ -149,13 +149,15 @@
 
   // ---- player actions (the only inputs; logged for replays) ----
   // {a:'b', s:slot, k:code}  build; {a:'s', s:slot} sell; {a:'u', s:slot} upgrade; {a:'g'} repair / rebuild the gate
-  function act(g, a) {
+  // slot = player slot (SPEC S): single player has only slot 0
+  function act(g, a, slot) {
     if (g.over) return 'over';
-    const err = apply(g, a);
+    const err = apply(g, a, slot);
     if (!err) g.log.push([g.tick, a.a, a.s == null ? '' : a.s, a.k || '']);
     return err;
   }
-  function apply(g, a) {
+  function apply(g, a, slot) {
+    if (slot) return 'slot';
     if (a.a === 'b') {
       const s = a.s | 0;
       if (s < 0 || s >= NB + NT) return 'slot';
@@ -722,19 +724,20 @@
   function encodeReplay(g, name) {
     const nm = String(name || 'King').replace(/[^A-Za-z0-9]/g, '').slice(0, 12) || 'King';
     const mv = g.log.map(e => e[0].toString(36) + ':' + e[1] + (e[1] === 'g' ? '' : e[2].toString(36)) + e[3]).join('_');
-    return ['SC6', g.seed.toString(36), nm, g.tick.toString(36), g.difficulty, mv].join('.');
+    return [CODE, g.seed.toString(36), nm, g.tick.toString(36), g.difficulty, mv].join('.');
   }
   // ---- shared by the three games (the same text sits in each sim.js): clean up pasted replay text and recognise the code of another game ----
   const GAME_ID = 'storm', SITE = 'https://stewie-steward.github.io/', OTHERS = { settlers: ['Conquering Settlers', 'conquering-settlers/'], storm: ['Storm Castle', 'storm-castle/'], strat: ['Col Strat', 'col-strat/'] };
   // spaces, line breaks, quotes, back ticks and zero-width characters (from a chat, a mail or an issue) are dropped; so are a leading word ("Code: ...") and a trailing full stop or bracket
   function cleanReplayText(code) {
     let txt = String(code == null ? '' : code).replace(/[\s"'`\u200b-\u200d\ufeff\u2018\u2019\u201c\u201d]/g, '');
-    const at = txt.search(/(CS|SC)\d+\./); if (at > 0) txt = txt.slice(at);
+    const at = txt.search(/(CS|SC|ST)\d+\./); if (at > 0) txt = txt.slice(at);
     return txt.replace(/[,;:)\]]+$/, '');
   }
   // which game wrote this code? Settlers: CSn + 6 more parts, the 6th is the map size. Col Strat: CS1 + 7 parts, the 6th is w or l. Storm Castle: SCn + 5 parts.
   function gameOfCode(p) {
     if (/^SC\d+$/.test(p[0])) return 'storm';
+    if (/^ST\d+$/.test(p[0])) return 'strat';     // Col Strat codes since its rules 2
     if (/^CS\d+$/.test(p[0])) { if (p[5] === 'w' || p[5] === 'l') return 'strat'; if (/^(small|normal|large)$/.test(p[5])) return 'settlers'; }
     return null;
   }
@@ -789,7 +792,7 @@
   const RANKS = [{ name: 'Emperor', stars: 4 }, { name: 'Duke', stars: 3 }, { name: 'Knight', stars: 2 }];
   const rankOf = place => place === 1 ? RANKS[0] : place <= 3 ? RANKS[1] : RANKS[2];
 
-  const api = { VERSION, DT, W, H, CASTLE, WT, GATE, KING_POS, WOOD, TUP, BSLOTS, TSLOTS, NB, NT, NS, BIGORDER, MAXLVL, DMG_TABLE, BOSS, capOf, upgCost, baseCost, itemAt, isBig, healMul, nextBoss, spawnBoss, WALLS, GATEBOX, BUILD, BORDER, TOWER, TORDER, FRIEND, ENEMY, EORDER, HEAL, DIFFICULTY, SCORE, START_GOLD, GATE_HP, KING_HP,
+  const api = { VERSION, CODE, DT, W, H, CASTLE, WT, GATE, KING_POS, WOOD, TUP, BSLOTS, TSLOTS, NB, NT, NS, BIGORDER, MAXLVL, DMG_TABLE, BOSS, capOf, upgCost, baseCost, itemAt, isBig, healMul, nextBoss, spawnBoss, WALLS, GATEBOX, BUILD, BORDER, TOWER, TORDER, FRIEND, ENEMY, EORDER, HEAL, DIFFICULTY, SCORE, START_GOLD, GATE_HP, KING_HP,
     newGame, tick, act, apply, gateCost, income, towMul, soldMul, score, secs, encodeReplay, decodeReplay, decodeReplayWhy, newReplay, replayTick, hash, rankOf, RANKS, mulberry32, inCastle, waypoint, inWood, POSTS, NWALLPOSTS, towerTarget, TUNE, LADDER, LATE, FRONT, hpScale, dmgScale };
   if (typeof module !== 'undefined' && module.exports) module.exports = api; else root.Sim = api;
 })(typeof self !== 'undefined' ? self : this);
