@@ -16,7 +16,7 @@ const X = m => L + m / MAXMIN * pw, lo = 0.1, hi = 150, Y = v => T + ph - (Math.
 const pts = c => { const a = []; for (let m = 0; m <= MAXMIN; m += 0.5) a.push(X(m).toFixed(1) + ',' + Y(Math.max(lo, threat(m, c) / base)).toFixed(1)); return a.join(' '); };
 let s = '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ' + W + ' ' + H + '" font-family="system-ui,Segoe UI,Arial,sans-serif">';
 s += '<rect width="' + W + '" height="' + H + '" fill="#0f172a"/>';
-s += '<text x="' + L + '" y="24" fill="#e2e8f0" font-size="16" font-weight="700">Storm Castle: how hard the swarms hit over time (normal)</text>';
+s += '<text x="' + L + '" y="24" fill="#e2e8f0" font-size="16" font-weight="700">Castle Storm: how hard the swarms hit over time (normal)</text>';
 for (const v of [0.2, 0.5, 1, 2, 5, 10, 20, 50, 100]) { s += '<line x1="' + L + '" x2="' + (W - R) + '" y1="' + Y(v) + '" y2="' + Y(v) + '" stroke="#334155" stroke-width="1"/><text x="' + (L - 8) + '" y="' + (Y(v) + 4) + '" fill="#94a3b8" font-size="12" text-anchor="end">' + v + 'x</text>'; }
 for (let m = 0; m <= MAXMIN; m += 5) { s += '<line x1="' + X(m) + '" x2="' + X(m) + '" y1="' + T + '" y2="' + (T + ph) + '" stroke="#1e293b"/><text x="' + X(m) + '" y="' + (T + ph + 18) + '" fill="#94a3b8" font-size="12" text-anchor="middle">' + m + ':00</text>'; }
 s += '<line x1="' + X(30) + '" x2="' + X(30) + '" y1="' + T + '" y2="' + (T + ph) + '" stroke="#f59e0b" stroke-width="2" stroke-dasharray="6 4"/><text x="' + (X(30) + 5) + '" y="' + (T + 14) + '" fill="#f59e0b" font-size="12">30:00 limit</text>';

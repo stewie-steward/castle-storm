@@ -7,7 +7,7 @@
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="black">
-<title>Storm Castle</title>
+<title>Castle Storm</title>
 <link rel="icon" href="icon.svg">
 <style>
   :root { --bg:var(--gu-bg2,#020c10); --panel:var(--gu-panel,#0d3c47); --text:var(--gu-text,#e6fffd); --muted:var(--gu-muted,#7fb8bd); --p:#3b82f6; --e:#ef4444; --gold:#fbbf24; }
@@ -103,6 +103,10 @@
   const panel = document.getElementById('panel');
   let T = 30, CW = 0, CH = 0, dpr = 1;
   const store = (k, v) => { try { if (v === undefined) return localStorage.getItem(k); localStorage.setItem(k, v); } catch (e) { return null; } };
+  // one-time move of the saved settings and leaderboard from the old name (stormcastle-) to castlestorm-
+  try { const OLD = 'stormcastle-', NEW = 'castlestorm-', beta = false;
+    for (const k of Object.keys(localStorage)) { if (k.indexOf(OLD) !== 0 || (k.indexOf(OLD + 'beta-') === 0) !== beta) continue;
+      const nk = NEW + k.slice(OLD.length); if (localStorage.getItem(nk) === null) localStorage.setItem(nk, localStorage.getItem(k)); localStorage.removeItem(k); } } catch (e) {}
 
   // ---------- layout ----------
   function resize() {
@@ -132,10 +136,10 @@
 
   // ---------- settings (the menu, settings and leaderboard screens live in ui.js) ----------
   const THEMES = { medieval: 'Medieval', samurai: 'Samurai' };
-  let theme = THEMES[store('stormcastle-theme')] ? store('stormcastle-theme') : 'medieval';
-  let difficulty = S.DIFFICULTY[store('stormcastle-difficulty')] ? store('stormcastle-difficulty') : 'normal';
+  let theme = THEMES[store('castlestorm-theme')] ? store('castlestorm-theme') : 'medieval';
+  let difficulty = S.DIFFICULTY[store('castlestorm-difficulty')] ? store('castlestorm-difficulty') : 'normal';
   const cleanName = v => (String(v || '').replace(/[^A-Za-z0-9]/g, '').slice(0, 12)) || 'King';
-  let pname = cleanName(store('stormcastle-name'));
+  let pname = cleanName(store('castlestorm-name'));
   const msg = document.getElementById('msg');
 
   // pause: the menu and the end screen pause the game; so does a hidden tab
@@ -147,17 +151,17 @@
 
   // ---------- leaderboard ----------
   let board = []; const BOARD_MAX = 20;
-  try { const raw = JSON.parse(localStorage.getItem('stormcastle-board') || '[]'); board = Array.isArray(raw) ? raw.filter(r => r && typeof r.score === 'number' && typeof r.id === 'number') : [];
+  try { const raw = JSON.parse(localStorage.getItem('castlestorm-board') || '[]'); board = Array.isArray(raw) ? raw.filter(r => r && typeof r.score === 'number' && typeof r.id === 'number') : [];
     /* codes of other rules versions stay (copy only, no play button) */ } catch (e) { board = []; }
   const trimBoard = () => { if (board.length > BOARD_MAX) board = board.sort((a, b) => b.score - a.score).slice(0, BOARD_MAX); };
   trimBoard();
   let boardWarn = '';          // set when the browser refuses to store the leaderboard (storage full or blocked)
   const saveBoard = () => {
     boardWarn = '';
-    try { localStorage.setItem('stormcastle-board', JSON.stringify(board)); return; } catch (e) {}
+    try { localStorage.setItem('castlestorm-board', JSON.stringify(board)); return; } catch (e) {}
     // storage full: drop the replay codes, longest first, until it fits
     const by = board.filter(r => r.code).sort((a, b) => b.code.length - a.code.length);
-    for (const r of by) { delete r.code; boardWarn = 'The browser storage is full: some replay codes could not be kept.'; try { localStorage.setItem('stormcastle-board', JSON.stringify(board)); return; } catch (e) {} }
+    for (const r of by) { delete r.code; boardWarn = 'The browser storage is full: some replay codes could not be kept.'; try { localStorage.setItem('castlestorm-board', JSON.stringify(board)); return; } catch (e) {} }
     boardWarn = 'The browser refuses to store the leaderboard on this device (storage blocked or full), it is kept until you close the page.';
   };
   const esc = t => String(t).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
@@ -831,19 +835,19 @@
   g = S.newGame({ difficulty });
   renderPanel();
   GameUI.init({
-    title: 'Storm Castle', version: S.VERSION + ' \u00b7 storm castle', keyPrefix: 'stormcastle-',
-    keepPrefixes: ['stormcastle-beta-'], // the beta page on the same address keeps its own data
+    title: 'Castle Storm', version: S.VERSION + ' \u00b7 castle storm', keyPrefix: 'castlestorm-',
+    keepPrefixes: ['castlestorm-beta-'], // the beta page on the same address keeps its own data
     replayHint: 'Paste a replay code (SC6.\u2026)',
     restartHint: 'Reloads the app. A running game is lost, leaderboard and settings are kept.',
     rows: [
-      { id: 'name', type: 'text', label: 'Leaderboard name', max: 12, def: 'King', clean: cleanName, get: () => pname, set: v => { pname = cleanName(v); store('stormcastle-name', pname); } },
+      { id: 'name', type: 'text', label: 'Leaderboard name', max: 12, def: 'King', clean: cleanName, get: () => pname, set: v => { pname = cleanName(v); store('castlestorm-name', pname); } },
       { id: 'diff', type: 'seg', label: 'Difficulty (swarm size)', hint: 'Applies to the next game. Scores are tagged with it.', def: 'normal',
         options: Object.keys(S.DIFFICULTY).map(k => ({ v: k, l: k })), show: v => Math.round(S.DIFFICULTY[v] * 100) + '%',
-        get: () => difficulty, set: v => { difficulty = v; store('stormcastle-difficulty', v); } }
+        get: () => difficulty, set: v => { difficulty = v; store('castlestorm-difficulty', v); } }
     ],
     video: { label: 'Art style', def: 'medieval', hint: 'Medieval: stone walls, English castle. Samurai: wooden walls, Japanese castle.',
       styles: Object.keys(THEMES).map(k => ({ v: k, l: THEMES[k] })),
-      get: () => theme, set: v => { theme = v; store('stormcastle-theme', v); staticKey = ''; draw(); } },
+      get: () => theme, set: v => { theme = v; store('castlestorm-theme', v); staticKey = ''; draw(); } },
     canContinue: () => !!g && !rep && g.tick > 0 && !g.over,
     play: () => start(),
     renderBoard: (el, id) => renderBoard(id, el),
