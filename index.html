@@ -96,6 +96,8 @@
 <div id="msg"><h1 id="msgT"></h1><p id="msgP"></p><div id="score"></div><div id="board"></div><button class="go" id="again">Play</button><button id="tomenu" class="mini sec">Main menu</button></div>
 <script src="ui.js"></script>
 <script src="sim.js"></script>
+<script src="paint.js"></script>
+<script src="painted.js"></script>
 <script>
 (function () {
   const S = Sim, W = S.W, H = S.H;
@@ -108,6 +110,18 @@
   try { const OLD = 'stormcastle-', NEW = 'castlestorm-', beta = false;
     for (const k of Object.keys(localStorage)) { if (k.indexOf(OLD) !== 0 || (k.indexOf(OLD + 'beta-') === 0) !== beta) continue;
       const nk = NEW + k.slice(OLD.length); if (localStorage.getItem(nk) === null) localStorage.setItem(nk, localStorage.getItem(k)); localStorage.removeItem(k); } } catch (e) {}
+
+  // games played on the former sprites page join the one leaderboard (same rules, same scores)
+  try {
+    for (const k of ['castlestorm-beta-board', 'stormcastle-beta-board']) {
+      const old = localStorage.getItem(k); if (!old) continue;
+      const all = JSON.parse(localStorage.getItem('castlestorm-board') || '[]').concat(JSON.parse(old)).sort((a, b) => b.score - a.score).slice(0, 20);
+      localStorage.setItem('castlestorm-board', JSON.stringify(all)); localStorage.removeItem(k);
+    }
+  } catch (e) {}
+  // Art style (render only): painted (default), models (rendered 3D sprites), classic (vector drawings). `theme` (medieval / samurai) is the scenery of the last two.
+  const ARTS = { painted: 'Painted', models: '3D models', classic: 'Classic' };
+  let art = ARTS[store('castlestorm-art')] ? store('castlestorm-art') : 'painted';
 
   // ---------- layout ----------
   function resize() {
@@ -366,6 +380,30 @@
   function rr(c, x, y, w, h, r) { c.beginPath(); c.moveTo(x + r, y); c.arcTo(x + w, y, x + w, y + h, r); c.arcTo(x + w, y + h, x, y + h, r); c.arcTo(x, y + h, x, y, r); c.arcTo(x, y, x + w, y, r); c.closePath(); }
   let staticKey = '', stat = null;
 
+  // ---- rendered models for everything that is not a unit (buildings, towers, walls, gate, trees, bosses, king).
+  // sprites/world.json: key -> {f, ox, oy, w, h, ppt}; draw with the foot point on the ground; falls back to the canvas drawing per object.
+  const WORLD = { js: null, img: {} };
+  let worldWanted = false;
+  function loadWorld() {
+    if (worldWanted) return; worldWanted = true;
+    fetch('assets/models/world.json').then(r => r.json()).then(js => {
+      WORLD.js = js; let left = Object.keys(js).length;
+      const done = () => { if (--left === 0) { staticKey = ''; } };
+      for (const k of Object.keys(js)) { const im = new Image(); im.onload = done; im.onerror = done; im.src = 'assets/models/' + js[k].f; WORLD.img[k] = im; }
+    }).catch(() => {});
+  }
+  // draw model `name` (theme prefix added) with its foot at (x, y) px; sx, sy scale on top of the tile scale; false = not available
+  function ws(c, th, name, x, y, sx, sy, yaw) {
+    if (art !== 'models' || !WORLD.js) return false;
+    const key = (th === 'samurai' ? 's_' : 'm_') + name + '@' + (yaw || 0), e = WORLD.js[key], im = WORLD.img[key];
+    if (!e || !im || !im.complete || !im.naturalWidth) return false;
+    const k = T / e.ppt, kx = k * (sx || 1), ky = k * (sy == null ? (sx || 1) : sy);
+    c.drawImage(im, x - e.ox * kx, y - e.oy * ky, e.w * kx, e.h * ky); return true;
+  }
+  const hasW = (name, yaw) => { const im = WORLD.img['m_' + name + '@' + (yaw || 0)]; return !!(art === 'models' && WORLD.js && im && im.complete && im.naturalWidth); };
+  const WALLH = 0.43;   // visible height of the wall top above the ground, tiles (archers on the wall are lifted by it)
+  function softShadow(c, x, y, rx, ry) { c.fillStyle = 'rgba(0,0,0,.22)'; c.beginPath(); c.ellipse(x + rx * .12, y + ry * .15, rx, ry, 0, 0, 7); c.fill(); }
+
   // --- trees ---
   function tree(c, x, y, s, kind, th) {
     // x,y,s in pixels
@@ -407,6 +445,7 @@
     for (let i = 0; i < 14; i++) {
       const x = hash(500 + i) * W, y = hash(520 + i) * H;
       if (inCastleRect(x, y, 1.2) || inWoodT(x, y) || Math.abs(x - 6) < 1.2 && y > 12) continue;
+      if (ws(c, th, i % 2 ? 'rock_' + (i % 5) : 'bush_' + (i % 2), x * T, y * T, 1)) continue;
       if (i % 2) { c.fillStyle = '#8b8f94'; c.beginPath(); c.ellipse(x * T, y * T, T * .28, T * .2, 0, 0, 7); c.fill(); c.fillStyle = '#aab0b6'; c.beginPath(); c.ellipse(x * T - T * .06, y * T - T * .05, T * .13, T * .09, 0, 0, 7); c.fill(); }
       else { c.fillStyle = '#3c7a37'; c.beginPath(); c.arc(x * T, y * T, T * .25, 0, 7); c.fill(); c.fillStyle = '#4f9447'; c.beginPath(); c.arc(x * T - T * .06, y * T - T * .06, T * .14, 0, 7); c.fill(); }
     }
@@ -446,13 +485,26 @@
     for (const [x, y, wood] of trees) {
       const k = hash(Math.floor(x * 50 + y * 700));
       const kind = sam ? (k < .35 ? 'sakura' : 'pine') : (k < .5 ? 'oak' : 'pine');
-      tree(c, x * T, y * T, T * (wood ? .62 : .55) * (.85 + k * .4), kind, th);
+      const sz = T * (wood ? .62 : .55) * (.85 + k * .4), nm = kind === 'oak' ? 'tree_oak' : kind === 'pine' ? (k < .75 ? 'tree_pine' : 'tree_fir') : 'tree_sakura';
+      softShadow(c, x * T, y * T + sz * .25, sz * .7, sz * .4);
+      if (!ws(c, th, nm, x * T, y * T + sz * .3, sz / (T * .5))) tree(c, x * T, y * T, sz, kind, th);
     }
     drawWalls(c, th);
   }
 
   function drawWalls(c, th) {
     const sam = th === 'samurai';
+    if (hasW('wall_h')) {   // sprite walls: 1 tile pieces + 4 corner towers, drawn back to front
+      const pcs = [];
+      for (const b of S.WALLS) {
+        const horiz = (b.x1 - b.x0) > (b.y1 - b.y0), len = horiz ? b.x1 - b.x0 : b.y1 - b.y0, n = Math.max(1, Math.round(len)), st = len / n;
+        for (let i = 0; i < n; i++) pcs.push(horiz ? { y: (b.y0 + b.y1) / 2, x: b.x0 + (i + .5) * st, name: 'wall_h', sx: st, sy: 1 } : { y: b.y0 + (i + .5) * st, x: (b.x0 + b.x1) / 2, name: 'wall_v', sx: 1, sy: st });
+      }
+      for (const [px, py] of [[2.5, 5], [9.5, 5], [2.5, 13], [9.5, 13]]) pcs.push({ y: py + .3, x: px, yy: py, name: 'corner', sx: 1, sy: 1 });
+      pcs.sort((a, b) => a.y - b.y);
+      for (const p of pcs) { if (p.name === 'corner') softShadow(c, p.x * T, (p.yy) * T, T * .8, T * .5); ws(c, th, p.name, p.x * T, (p.yy != null ? p.yy : p.y) * T, p.sx, p.sy); }
+      return;
+    }
     for (const b of S.WALLS) {
       const x = b.x0 * T, y = b.y0 * T, w = (b.x1 - b.x0) * T, h = (b.y1 - b.y0) * T;
       c.fillStyle = 'rgba(0,0,0,.25)'; c.fillRect(x + T * .08, y + T * .1, w, h);
@@ -499,6 +551,7 @@
   // --- dynamic parts ---
   function drawGate(c, th, gt, t) {
     const sam = th === 'samurai', x = 6 * T, y = 13 * T, w = S.GATE.w * T, h = T * 2 * S.WT;
+    if (ws(c, th, gt.hp <= 0 ? 'gate_broken' : gt.hp < gt.max * .7 ? 'gate_damaged' : 'gate_closed', x, y, 1)) return;
     if (gt.hp > 0) {
       if (!sam) {
         c.fillStyle = '#5a3b1c'; c.fillRect(x - w / 2, y - h / 2, w, h);
@@ -533,6 +586,12 @@
   }
   function drawBuilding(c, th, b, i, t) {
     const sam = th === 'samurai', p = S.BSLOTS[i], x = p.x * T, y = p.y * T, s = T * 1.45;
+    if (hasW('b_' + b.type)) {
+      softShadow(c, x, y + T * .25, s * .55, s * .38); ws(c, th, 'b_' + b.type, x, y + T * .2, b.type === 'farm' ? 1.15 : 1);
+      pips(c, x + s * .5, y - s * .62, b.lvl || 1, T);
+      if (b.busy && (b.type === 'barracks' || b.type === 'archery')) { const F = S.FRIEND[b.type === 'barracks' ? 'footman' : 'archer'], f = Math.min(1, b.prog / F.time); c.fillStyle = 'rgba(0,0,0,.55)'; c.fillRect(x - s * .4, y + s * .56, s * .8, T * .1); c.fillStyle = BLUE; c.fillRect(x - s * .4, y + s * .56, s * .8 * f, T * .1); }
+      return;
+    }
     c.fillStyle = 'rgba(0,0,0,.28)'; rr(c, x - s / 2 + T * .08, y - s / 2 + T * .1, s, s, T * .1); c.fill();
     if (!sam) {
       c.fillStyle = '#6e6a63'; rr(c, x - s / 2, y - s / 2, s, s, T * .1); c.fill();
@@ -555,8 +614,39 @@
       c.fillStyle = 'rgba(0,0,0,.55)'; c.fillRect(x - s * .4, y + s * .5 - T * .02, s * .8, T * .1); c.fillStyle = BLUE; c.fillRect(x - s * .4, y + s * .5 - T * .02, s * .8 * f, T * .1);
     }
   }
+  // ---- turning turrets. The tower sprite is the static base; the weapon on top is a sprite with 16 facings, the archer tower carries a
+  // elf archer sprite (8 facings). Aim is render-only: the last shot's target for 0.6 s, else the nearest enemy in range, else outwards.
+  const AIM = new WeakMap(), PLAT = { archer: .85, oil: .6, xbow: 1.07, cata: .95 };   // platform height above the foot point, in tiles
+  let lastAimT = 0, NOWT = 0;
+  function updateAims(t) {
+    const dt = Math.min(.1, Math.max(0, t - lastAimT)); lastAimT = t; NOWT = t;
+    for (let i = 0; i < S.NT; i++) {
+      const w = g.towers[i]; if (!w) continue;
+      let A = AIM.get(w); if (!A) { A = { a: Math.atan2(w.y - 9, w.x - 6), lock: 0, tx: 0, ty: 0 }; AIM.set(w, A); }
+      for (const f of g.fx) if (f.age >= 0 && f.age < .12 && f.x0 === w.x && f.y0 === w.y && (f.k === 'arrow' || f.k === 'bolt' || f.k === 'rock' || f.k === 'oil')) { A.tx = f.x1; A.ty = f.y1; A.lock = t + .6; }
+      let tx = null, ty = 0;
+      if (t < A.lock) { tx = A.tx; ty = A.ty; }
+      else { let bd = S.TOWER[w.type].rng * S.TOWER[w.type].rng; for (const e of g.en) { if (e.dead) continue; const d = (e.x - w.x) * (e.x - w.x) + (e.y - w.y) * (e.y - w.y); if (d < bd) { bd = d; tx = e.x; ty = e.y; } } }
+      if (tx != null) { let d = Math.atan2(ty - w.y, tx - w.x) - A.a; d = Math.atan2(Math.sin(d), Math.cos(d)); const mx = 7 * dt; A.a += Math.max(-mx, Math.min(mx, d)); }
+    }
+  }
+  function drawTowerArcher(c, w, x, y, a) {
+    if (!SPR.ready || art !== 'models') return;
+    const info = SPR.units.elf_archer, el = S.TOWER.arch.cd - w.cd, clip = el < .66 ? 'attack' : 'idle', cl = info.clips[clip], im = SPR.img['elf_archer/' + clip];
+    if (!im || !im.complete || !im.naturalWidth) return;
+    const fr = info.frame, dw = fr * T / (info.px_per_m * MPT) * .9, k = ((Math.round((a + Math.PI / 2) / (Math.PI * 2) * 8) % 8) + 8) % 8;
+    const i = clip === 'attack' ? Math.min(cl.frames - 1, Math.floor(el * 9)) : Math.floor(NOWT * 4) % cl.frames;
+    c.drawImage(im, i * fr, k * fr, fr, fr, x - dw / 2, y - PLAT.archer * T - info.foot_y * dw, dw, dw);
+  }
   function drawTower(c, th, t) {
     const sam = th === 'samurai', x = t.x * T, y = t.y * T, big = !!t.big, s = T * (big ? 1.5 : .95);
+    if (hasW('t_' + (t.type === 'arch' ? 'archer' : t.type))) {
+      const nm = t.type === 'arch' ? 'archer' : t.type, A = AIM.get(t), a = A ? A.a : -Math.PI / 2;
+      softShadow(c, x, y + s * .1, s * .5, s * .32); ws(c, th, 't_' + nm, x, y, 1);
+      if (nm === 'archer') drawTowerArcher(c, t, x, y, a);
+      else ws(c, th, 'tt_' + nm, x, y, 1, 1, ((Math.round((-a - Math.PI / 2) / (Math.PI / 8)) % 16) + 16) % 16);
+      return;
+    }
     c.fillStyle = 'rgba(0,0,0,.3)'; c.beginPath(); c.arc(x + T * .06, y + T * .09, s * .55, 0, 7); c.fill();
     if (!sam) {
       c.fillStyle = '#6f727a'; c.beginPath(); c.arc(x, y, s * .52, 0, 7); c.fill();
@@ -583,8 +673,8 @@
   }
   // level badge and HP bar of a tower: drawn after the units so wall archers never hide them
   function drawTowerTop(c, t) {
-    const x = t.x * T, y = t.y * T, s = T * (t.big ? 1.5 : .95);
-    pips(c, x, y - s * .55 - T * .02, t.lvl || 1, T);
+    const x = t.x * T, y = t.y * T, s = T * (t.big ? 1.5 : .95), up = hasW('t_oil') ? T * (t.big ? .95 : t.type === 'arch' ? .4 : .55) : 0;
+    pips(c, x + (t.type === 'arch' && up ? T * .5 : up * .45), y - s * .55 - T * .02 - up, t.lvl || 1, T);
     if (t.hp < t.max) { const f = t.hp / t.max; c.fillStyle = 'rgba(0,0,0,.6)'; c.fillRect(x - s * .5, y + s * .58, s, T * .1); c.fillStyle = f > .5 ? '#4ade80' : f > .25 ? '#facc15' : '#f87171'; c.fillRect(x - s * .5, y + s * .58, s * f, T * .1); }
   }
   function drawSlot(c, x, y, r, sel, big) {
@@ -595,6 +685,16 @@
   }
   function drawKing(c, th, k, t) {
     const sam = th === 'samurai', x = k.x * T, y = k.y * T;
+    if (art === 'models' && SPR.ready && SPR.units && SPR.units.king) {
+      const info = SPR.units.king, clip = k.cd > 0.35 ? 'attack' : 'idle', cl = info.clips[clip], im = SPR.img['king/' + clip];
+      if (im && im.complete && im.naturalWidth) {
+        const fr = info.frame, dw = fr * T / (info.px_per_m * MPT) * 1.08, i = Math.floor(t * (clip === 'attack' ? 9 : 4)) % cl.frames;
+        softShadow(c, x, y + T * .1, T * .45, T * .3);
+        c.drawImage(im, i * fr, 4 * fr, fr, fr, x - dw / 2, y + T * .12 - info.foot_y * dw, dw, dw);
+        if (k.hp < k.max) { const f = k.hp / k.max; c.fillStyle = 'rgba(0,0,0,.6)'; c.fillRect(x - T * .4, y + T * .5, T * .8, T * .1); c.fillStyle = f > .5 ? '#4ade80' : f > .25 ? '#facc15' : '#f87171'; c.fillRect(x - T * .4, y + T * .5, T * .8 * f, T * .1); }
+        return;
+      }
+    }
     c.fillStyle = 'rgba(0,0,0,.3)'; c.beginPath(); c.ellipse(x + T * .05, y + T * .1, T * .42, T * .34, 0, 0, 7); c.fill();
     c.fillStyle = BLUE; c.beginPath(); c.arc(x, y, T * .36, 0, 7); c.fill(); c.strokeStyle = DK; c.lineWidth = Math.max(1.5, T * .05); c.stroke();
     c.fillStyle = '#7a1f2b'; c.beginPath(); c.arc(x, y + T * .08, T * .28, 0, 3.2); c.fill(); // cape
@@ -614,6 +714,36 @@
     else if (u.tgt && u.tgt.x != null) u.fa = Math.atan2(u.tgt.y - u.y, u.tgt.x - u.x);
     return u.fa || 0;
   }
+
+  // ---- sprite units (elf soldier / elf archer / small orc / big orc), 8 facings x idle/walk/attack, rendered offline (see sprites/units.json).
+  // Falls back to the old canvas drawing if the sheets are not loaded. Sprites are drawn anchored at the unit's foot point.
+  const SPR = { ready: false, units: null, img: {} };
+  const SPRMAP = { footman: 'elf_soldier', archer: 'elf_archer', grunt: 'orc_small', runner: 'orc_runner', raider: 'orc_small', bow: 'orc_archer', brute: 'orc_big' };
+  const MPT = 1.7;                                   // metres of the 3D unit per tile: sets how big the sprites are on the map
+  let spritesWanted = false;
+  function loadSprites() {
+    if (spritesWanted) return; spritesWanted = true;
+    fetch('assets/models/units.json').then(r => r.json()).then(js => {
+      SPR.units = js; SPR.ready = true; let n = 0, total = 0;
+      for (const u of Object.keys(js)) for (const c of Object.keys(js[u].clips)) {
+        total++; const im = new Image(); im.onload = () => { ++n; }; im.onerror = () => {}; im.src = 'assets/models/' + js[u].clips[c].sheet; SPR.img[u + '/' + c] = im;
+      }
+    }).catch(() => {});
+  }
+  function drawSprite(c, u, side, t, x, y, a) {
+    const name = SPRMAP[u.type]; if (!name) return false;
+    if (u.type === 'archer' && u.post != null && side === 'p') y -= WALLH * T;
+    const info = SPR.units[name], moving = (u.x - u.px) * (u.x - u.px) + (u.y - u.py) * (u.y - u.py) > 1e-7;
+    const clip = u.cd > 0 && u.tgt ? 'attack' : moving ? 'walk' : 'idle';
+    const cl = info.clips[clip], im = SPR.img[name + '/' + clip]; if (!im || !im.complete || !im.naturalWidth) return false;
+    const fr = info.frame, sc = T / (info.px_per_m * MPT), dw = fr * sc;
+    const k = ((Math.round((a + Math.PI / 2) / (Math.PI * 2) * info.facings) % info.facings) + info.facings) % info.facings;   // 0 = facing up, clockwise
+    const fps = clip === 'walk' ? 10 : clip === 'attack' ? 9 : 4, i = Math.floor(t * fps + u.id * 3) % cl.frames;
+    const r = u.r * T;
+    c.strokeStyle = side === 'p' ? BLUE : RED; c.lineWidth = Math.max(1.5, T * .06); c.beginPath(); c.ellipse(x, y, r * 1.15, r * .8, 0, 0, 7); c.stroke();   // team ring
+    c.drawImage(im, i * fr, k * fr, fr, fr, x - dw / 2, y - info.foot_y * dw, dw, dw);
+    return true;
+  }
   function drawUnit(c, th, u, side, t) {
     if (u.type === 'siege') { drawSiege(c, th, u, t); return; }
     if (u.type === 'ram') { drawRam(c, th, u, t); return; }
@@ -622,6 +752,7 @@
     const x = (u.x + Math.sin(t * 1.3 + u.id * 2.1) * WOBBLE) * T, y = (u.y + Math.cos(t * 1.1 + u.id * 1.3) * WOBBLE) * T, r = u.r * T;
     const type = u.type;
     c.fillStyle = 'rgba(0,0,0,.28)'; c.beginPath(); c.ellipse(x + r * .25, y + r * .35, r * 1.05, r * .85, 0, 0, 7); c.fill();
+    if (art === 'models' && SPR.ready && drawSprite(c, u, side, t, x, y + r * .35, a)) { hpBar(c, u, side, x, y, r); return; }
     c.save(); c.translate(x, y); c.rotate(a);
     // weapon first (drawn below the body)
     c.lineCap = 'round';
@@ -650,11 +781,22 @@
       if (type === 'brute') { c.strokeStyle = '#e5e7eb'; c.lineWidth = r * .16; c.beginPath(); c.moveTo(r * .1, -r * .7); c.lineTo(r * .6, -r * 1.15); c.moveTo(r * .1, r * .7); c.lineTo(r * .6, r * 1.15); c.stroke(); }
     }
     c.restore();
+    hpBar(c, u, side, x, y, r);
+  }
+  function hpBar(c, u, side, x, y, r) {
     if (u.hp < u.max) { const f = Math.max(0, u.hp / u.max), w = Math.max(r * 2.2, T * .45); c.fillStyle = 'rgba(0,0,0,.6)'; c.fillRect(x - w / 2, y - r - T * .2, w, T * .07); c.fillStyle = side === 'p' ? '#60a5fa' : '#f87171'; c.fillRect(x - w / 2, y - r - T * .2, w * f, T * .07); }
   }
   const WOBBLE = 0.035;   // tiles
   function drawSiege(c, th, e, t) {
     const sam = th === 'samurai', x = e.x * T, y = e.y * T, side = e.dock.side;
+    const yaw = side === 'n' ? 270 : side === 'e' ? 180 : 0, sn = e.docked ? 'siege_dock' : 'siege_roll';
+    if (hasW(sn, yaw)) {
+      softShadow(c, x, y + T * .15, T * .8, T * .5); ws(c, th, sn, x, y, 1.15, 1.15, yaw);
+      const f = Math.min(1, Math.max(0, e.hp / e.max)), bw = T * 1.8;
+      c.fillStyle = 'rgba(0,0,0,.65)'; c.fillRect(x - bw / 2, y - T * 1.55, bw, T * .14); c.fillStyle = '#f87171'; c.fillRect(x - bw / 2, y - T * 1.55, bw * f, T * .14);
+      c.strokeStyle = 'rgba(255,255,255,.5)'; c.lineWidth = 1; c.strokeRect(x - bw / 2, y - T * 1.55, bw, T * .14);
+      return;
+    }
     const a = side === 'n' ? Math.PI / 2 : side === 'e' ? Math.PI : 0;     // local +x points at the wall
     const w = T * 1.55, h = T * 1.45;
     c.save(); c.translate(x, y); c.rotate(a);
@@ -677,6 +819,15 @@
   }
   function drawRam(c, th, e, t) {
     const sam = th === 'samurai', x = e.x * T, y = e.y * T, w = T * 1.9, h = T * 1.15;
+    if (hasW('ram_body')) {
+      const back = e.docked ? Math.max(0, Math.min(1, 1 - e.cd / S.ENEMY.ram.cd)) * T * .3 : 0;
+      softShadow(c, x, y + T * .1, T * .5, T * .8);
+      ws(c, th, 'ram_log', x, y + back, 1.15, 1.15); ws(c, th, 'ram_body', x, y, 1.15, 1.15);
+      const f = Math.min(1, Math.max(0, e.hp / e.max)), bw = T * 1.8;
+      c.fillStyle = 'rgba(0,0,0,.65)'; c.fillRect(x - bw / 2, y - T * 1.25, bw, T * .14); c.fillStyle = '#f87171'; c.fillRect(x - bw / 2, y - T * 1.25, bw * f, T * .14);
+      c.strokeStyle = 'rgba(255,255,255,.5)'; c.lineWidth = 1; c.strokeRect(x - bw / 2, y - T * 1.25, bw, T * .14);
+      return;
+    }
     c.save(); c.translate(x, y); c.rotate(-Math.PI / 2);                         // local +x points at the gate (north)
     c.fillStyle = 'rgba(0,0,0,.3)'; c.fillRect(-w / 2 + T * .1, -h / 2 + T * .14, w, h);
     c.fillStyle = '#1b1612'; for (const dx of [-.3, .3]) for (const dy of [-1, 1]) c.fillRect(dx * w - T * .16, dy * h / 2 - T * .07 + (dy < 0 ? -T * .03 : T * .03), T * .32, T * .13);
@@ -695,20 +846,38 @@
     c.fillStyle = 'rgba(0,0,0,.65)'; c.fillRect(x - bw / 2, y - T * 1.1, bw, T * .14); c.fillStyle = '#f87171'; c.fillRect(x - bw / 2, y - T * 1.1, bw * f, T * .14);
     c.strokeStyle = 'rgba(255,255,255,.5)'; c.lineWidth = 1; c.strokeRect(x - bw / 2, y - T * 1.1, bw, T * .14);
   }
+  // launch height (tiles) of a shot: tower platform, friendly archer on the wall, enemy on the ground
+  function launchH(f) {
+    for (let i = 0; i < S.NT; i++) { const w = g.towers[i]; if (w && w.x === f.x0 && w.y === f.y0) return PLAT[w.type === 'arch' ? 'archer' : w.type] || .6; }
+    return f.k === 'earrow' ? .35 : .6;
+  }
+  function drawArrow(c, x, y, ang, kind) {
+    const bolt = kind === 'bolt', L = T * (bolt ? .95 : .85), w = Math.max(1.5, T * (bolt ? .06 : .04));
+    c.save(); c.translate(x, y); c.rotate(ang); c.lineCap = 'butt';
+    c.strokeStyle = bolt ? '#4a3622' : '#b98a55'; c.lineWidth = w * (bolt ? 1.7 : 1.1); c.beginPath(); c.moveTo(-L, 0); c.lineTo(-L * .08, 0); c.stroke();      // shaft
+    c.fillStyle = kind === 'earrow' ? '#ef4444' : '#f1f5f9';                                                                                                      // fletching: two feathers
+    for (const sy of [-1, 1]) { c.beginPath(); c.moveTo(-L * .98, 0); c.lineTo(-L * 1.04, sy * w * 2.3); c.lineTo(-L * .82, sy * w * 2.3); c.lineTo(-L * .7, 0); c.closePath(); c.fill(); }
+    c.fillStyle = '#dbe3ee'; c.strokeStyle = '#1f2937'; c.lineWidth = Math.max(.8, T * .012);                                                                    // steel head
+    c.beginPath(); c.moveTo(L * .14, 0); c.lineTo(-L * .1, -w * (bolt ? 2.6 : 2)); c.lineTo(-L * .05, 0); c.lineTo(-L * .1, w * (bolt ? 2.6 : 2)); c.closePath(); c.fill(); c.stroke();
+    c.restore();
+  }
   function drawFx(c, f) {
     if (f.age < 0) return;
     const p = Math.min(1, f.age / f.life);
     if (f.k === 'arrow' || f.k === 'earrow' || f.k === 'bolt') {
-      const x = f.x0 + (f.x1 - f.x0) * p, y = f.y0 + (f.y1 - f.y0) * p, tx = f.x0 + (f.x1 - f.x0) * Math.max(0, p - .3), ty = f.y0 + (f.y1 - f.y0) * Math.max(0, p - .3);
-      c.strokeStyle = f.k === 'earrow' ? '#fca5a5' : f.k === 'bolt' ? '#fde68a' : '#f5f5f4'; c.lineWidth = Math.max(1.5, T * (f.k === 'bolt' ? .09 : .05)); c.lineCap = 'round';
-      c.beginPath(); c.moveTo(tx * T, ty * T); c.lineTo(x * T, y * T); c.stroke();
+      // a real arrow / bolt: flies on an arc from the launch height (tower platform, wall, ground) down to the target, pointing along its path
+      const h0 = launchH(f), h1 = f.k === 'earrow' ? .3 : .25, d = Math.sqrt((f.x1 - f.x0) * (f.x1 - f.x0) + (f.y1 - f.y0) * (f.y1 - f.y0)), arc = Math.min(.7, .09 * d);
+      const at = q => ({ x: (f.x0 + (f.x1 - f.x0) * q) * T, y: (f.y0 + (f.y1 - f.y0) * q - (h0 + (h1 - h0) * q + Math.sin(Math.PI * q) * arc)) * T });
+      const q0 = Math.min(1, p + .04), P = at(p), Q = at(q0), ang = Math.atan2(Q.y - P.y, Q.x - P.x) || 0;
+      c.fillStyle = 'rgba(0,0,0,.22)'; c.beginPath(); c.ellipse((f.x0 + (f.x1 - f.x0) * p) * T, (f.y0 + (f.y1 - f.y0) * p) * T, T * .1, T * .05, 0, 0, 7); c.fill();
+      drawArrow(c, P.x, P.y, ang, f.k);
     } else if (f.k === 'rock') {
-      const x = f.x0 + (f.x1 - f.x0) * p, y = f.y0 + (f.y1 - f.y0) * p, hgt = Math.sin(Math.PI * p) * .9;
+      const x = f.x0 + (f.x1 - f.x0) * p, y = f.y0 + (f.y1 - f.y0) * p, hgt = Math.sin(Math.PI * p) * .9 + launchH(f) * (1 - p);
       c.fillStyle = 'rgba(0,0,0,.25)'; c.beginPath(); c.ellipse(x * T, y * T, T * .13, T * .09, 0, 0, 7); c.fill();
       c.fillStyle = '#5b5e66'; c.beginPath(); c.arc(x * T, (y - hgt) * T, T * .15, 0, 7); c.fill(); c.fillStyle = '#8d9098'; c.beginPath(); c.arc(x * T - T * .04, (y - hgt) * T - T * .04, T * .06, 0, 7); c.fill();
     } else if (f.k === 'oil') {
       const x = f.x0 + (f.x1 - f.x0) * p, y = f.y0 + (f.y1 - f.y0) * p, hgt = Math.sin(Math.PI * p) * .5;
-      c.fillStyle = '#d97706'; for (let i = 0; i < 4; i++) { const q = Math.max(0, p - i * .08); const px = f.x0 + (f.x1 - f.x0) * q, py = f.y0 + (f.y1 - f.y0) * q - Math.sin(Math.PI * q) * .5; c.beginPath(); c.arc(px * T, py * T, T * (.07 - i * .01), 0, 7); c.fill(); }
+      c.fillStyle = '#d97706'; for (let i = 0; i < 4; i++) { const q = Math.max(0, p - i * .08); const px = f.x0 + (f.x1 - f.x0) * q, py = f.y0 + (f.y1 - f.y0) * q - Math.sin(Math.PI * q) * .5 - launchH(f) * (1 - q); c.beginPath(); c.arc(px * T, py * T, T * (.07 - i * .01), 0, 7); c.fill(); }
       c.fillStyle = 'rgba(60,40,10,.35)'; c.beginPath(); c.ellipse(x * T, y * T, T * .1, T * .06, 0, 0, 7); c.fill();
     } else if (f.k === 'flame') {
       const a = 1 - p; for (let i = 0; i < 5; i++) { const ox = (hash(i * 5 + Math.floor(f.x0 * 7)) - .5) * T * .9, fl = Math.sin(f.age * 18 + i * 2) * .5 + .5; c.fillStyle = 'rgba(' + (i % 2 ? '255,120,30,' : '253,200,70,') + (.75 * a) + ')'; c.beginPath(); c.ellipse(f.x0 * T + ox, f.y0 * T - T * .1 * fl - p * T * .25, T * (.08 + .05 * fl), T * (.15 + .1 * fl), 0, 0, 7); c.fill(); }
@@ -752,8 +921,21 @@
     }
   }
 
+  function setArt(v) {
+    art = ARTS[v] ? v : 'painted'; store('castlestorm-art', art);
+    if (art === 'models') { loadWorld(); loadSprites(); }
+    if (art === 'painted') Painted.load();
+    staticKey = ''; draw();
+  }
+  if (art === 'models') { loadWorld(); loadSprites(); } else if (art === 'painted') Painted.load();
   function draw() {
     if (!g || !T) return;
+    if (art === 'painted' && Painted.ready()) {
+      Painted.draw(ctx, g, { T, CW, CH, dpr, S, sel });
+      drawStorm(ctx, performance.now() / 1000);
+      drawFlash(ctx);
+      return;
+    }
     const key = theme + ':' + T + ':' + dpr;
     if (key !== staticKey) {
       stat = document.createElement('canvas'); stat.width = CW * dpr; stat.height = CH * dpr;
@@ -763,6 +945,7 @@
     ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
     const t = performance.now() / 1000;
     const c = ctx;
+    updateAims(t);
     // slots
     for (let i = 0; i < S.NB; i++) if (!g.bld[i]) drawSlot(c, S.BSLOTS[i].x * T, S.BSLOTS[i].y * T, T * .55, sel === i);
     for (let i = 0; i < S.NT; i++) if (!g.towers[i]) drawSlot(c, S.TSLOTS[i].x * T, S.TSLOTS[i].y * T, T * (i >= S.NS ? .62 : .36), sel === S.NB + i);
@@ -783,6 +966,9 @@
     for (const f of g.fx) drawFx(c, f);
     for (let i = 0; i < S.NT; i++) if (g.towers[i]) drawTowerTop(c, g.towers[i]);
     drawStorm(c, t);
+    drawFlash(c);
+  }
+  function drawFlash(c) {
     if (flashT > 0) {
       c.font = '700 ' + Math.floor(T * .45) + 'px system-ui,sans-serif'; c.textAlign = 'center'; c.textBaseline = 'middle';
       const w = Math.max(T * 5, c.measureText(flashTxt).width + T), fy = flashTop ? T * 1.6 : CH - T * 1.2;
@@ -837,18 +1023,18 @@
   renderPanel();
   GameUI.init({
     title: 'Castle Storm', version: S.VERSION + ' \u00b7 castle storm', keyPrefix: 'castlestorm-',
-    keepPrefixes: ['castlestorm-beta-'], // the beta page on the same address keeps its own data
     replayHint: 'Paste a replay code (SC6.\u2026)',
     restartHint: 'Reloads the app. A running game is lost, leaderboard and settings are kept.',
     rows: [
       { id: 'name', type: 'text', label: 'Leaderboard name', max: 12, def: 'King', clean: cleanName, get: () => pname, set: v => { pname = cleanName(v); store('castlestorm-name', pname); } },
       { id: 'diff', type: 'seg', label: 'Difficulty (swarm size)', hint: 'Applies to the next game. Scores are tagged with it.', def: 'normal',
         options: Object.keys(S.DIFFICULTY).map(k => ({ v: k, l: k })), show: v => Math.round(S.DIFFICULTY[v] * 100) + '%',
-        get: () => difficulty, set: v => { difficulty = v; store('castlestorm-difficulty', v); } }
+        get: () => difficulty, set: v => { difficulty = v; store('castlestorm-difficulty', v); } },
+      { id: 'scene', type: 'seg', label: 'Scenery (3D and Classic styles)', def: 'medieval', hint: 'Medieval: stone walls, English castle. Samurai: wooden walls, Japanese castle.',
+        options: Object.keys(THEMES).map(k => ({ v: k, l: THEMES[k] })), get: () => theme, set: v => { theme = v; store('castlestorm-theme', v); staticKey = ''; draw(); } }
     ],
-    video: { label: 'Art style', def: 'medieval', hint: 'Medieval: stone walls, English castle. Samurai: wooden walls, Japanese castle.',
-      styles: Object.keys(THEMES).map(k => ({ v: k, l: THEMES[k] })),
-      get: () => theme, set: v => { theme = v; store('castlestorm-theme', v); staticKey = ''; draw(); } },
+    video: { label: 'Art style', def: 'painted', hint: 'Painted: rendered miniatures. 3D models and Classic use the scenery set on the Game tab.',
+      styles: Object.keys(ARTS).map(k => ({ v: k, l: ARTS[k] })), get: () => art, set: setArt },
     canContinue: () => !!g && !rep && g.tick > 0 && !g.over,
     play: () => start(),
     renderBoard: (el, id) => renderBoard(id, el),

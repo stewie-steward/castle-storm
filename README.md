@@ -4,7 +4,7 @@ A real-time castle defence game for the browser, built for phones (iPhone home-s
 
 **Play:** https://stewie-steward.github.io/castle-storm/
 
-**Beta with sprite units (elves and orcs, separate leaderboard):** https://stewie-steward.github.io/castle-storm/beta/
+**Art style:** Settings > Video: Painted (default), 3D models or Classic.
 
 ## How to play
 - Your castle stands in the middle of the map: a courtyard with the king in the centre, **6 building slots** inside, **8 small tower slots** on the walls and **4 big slots** in the corner towers. Outside lie a wood (north-west, enemies move 35% slower in it) and grassland.
@@ -62,7 +62,7 @@ Enemy HP grows by 1/400 per second survived. The swarm budget is (0.4 + 0.009 pe
 ## Settings
 - **Game**: leaderboard **name** (letters and digits) and **difficulty** (Easy / Normal / Hard = swarm budget x0.75 / x1 / x1.3, applies to the next game).
 - **Replay**: paste a replay code, check it and watch the game.
-- **Video**: **Art style** Medieval (stone walls, English castle) or Samurai (wooden walls, Japanese castle), remembered on the device.
+- **Video**: **Art style** Painted (rendered miniatures, default), 3D models or Classic (flat drawings). **Scenery** (Game tab) picks Medieval (stone walls, English castle) or Samurai (wooden walls, Japanese castle) for the 3D and Classic styles. Remembered on the device.
 The menu, the leaderboard and the end screen pause the game, and so does a hidden tab.
 
 ## Main menu
