@@ -929,7 +929,7 @@
   }
   if (art === 'models') { loadWorld(); loadSprites(); } else if (art === 'painted') Painted.load();
   function draw() {
-    if (!g || !T) return;
+    if (!g || !T || !CW) return;
     if (art === 'painted' && Painted.ready()) {
       Painted.draw(ctx, g, { T, CW, CH, dpr, S, sel });
       drawStorm(ctx, performance.now() / 1000);
