@@ -4,7 +4,7 @@ A real-time castle defence game for the browser, built for phones (iPhone home-s
 
 **Play:** https://stewie-steward.github.io/castle-storm/
 
-**Art style:** Settings > Video: Painted (default, a medieval English castle), Samurai (a Japanese castle of the Sengoku era), Future samurai (plasma katanas and cyan light), 3D models or Classic.
+**Theme:** Settings > Video: Future samurai (default, plasma katanas and cyan light), Samurai (a Japanese castle of the Sengoku era), English castle (medieval), 3D medieval, 3D samurai, Retro or Retro samurai.
 
 ## How to play
 - Your castle stands in the middle of the map: a courtyard with the king in the centre, **6 building slots** inside, **8 small tower slots** on the walls and **4 big slots** in the corner towers. Outside lie a wood (north-west, enemies move 35% slower in it) and grassland.
@@ -62,7 +62,7 @@ Enemy HP grows by 1/400 per second survived. The swarm budget is (0.4 + 0.009 pe
 ## Settings
 - **Game**: leaderboard **name** (letters and digits) and **difficulty** (Easy / Normal / Hard = swarm budget x0.75 / x1 / x1.3, applies to the next game).
 - **Replay**: paste a replay code, check it and watch the game.
-- **Video**: **Art style** Painted (default), Samurai, Future samurai, 3D models or Classic (flat drawings). The three painted styles each have their own painted castle, buildings, soldiers, weather and page colours; in Samurai and Future samurai the build panel uses matching names (for example Dojo, Shrine, Gun turret and Cannon, or Railgun and Plasma mortar) for the same buildings with the same rules. **Scenery** (Game tab) picks Medieval (stone walls, English castle) or Samurai (wooden walls, Japanese castle) for the 3D and Classic styles. Remembered on the device.
+- **Video**: **Theme** Future samurai (default), Samurai, English castle, 3D medieval, 3D samurai, Retro or Retro samurai (flat drawings). The three painted styles each have their own painted castle, buildings, soldiers, weather and page colours; in Samurai and Future samurai the build panel uses matching names (for example Dojo, Shrine, Gun turret and Cannon, or Railgun and Plasma mortar) for the same buildings with the same rules. **Scenery** (Game tab) picks Medieval (stone walls, English castle) or Samurai (wooden walls, Japanese castle) for the 3D and Retro styles. Remembered on the device.
 The menu, the leaderboard and the end screen pause the game, and so does a hidden tab.
 
 ## Main menu

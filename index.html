@@ -178,9 +178,9 @@
       localStorage.setItem('castlestorm-board', JSON.stringify(all)); localStorage.removeItem(k);
     }
   } catch (e) {}
-  // Art style (render only): the painted looks (painted = European medieval, default; samurai; future samurai, see painted.js), models (rendered 3D sprites), classic (vector drawings). `theme` (medieval / samurai) is the scenery of the last two.
-  const ARTS = { painted: 'Painted', samurai: 'Samurai', future: 'Future samurai', models: '3D models', classic: 'Classic' };
-  let art = ARTS[store('castlestorm-art')] ? store('castlestorm-art') : 'painted';
+  // Theme (render only): the painted looks (painted = European medieval, default; samurai; future samurai, see painted.js), models (rendered 3D sprites), classic (vector drawings). `theme` (medieval / samurai) is the scenery of the last two.
+  const ARTS = { future: 'Future samurai', samurai: 'Samurai', painted: 'English castle', models: '3D medieval', 'models-samurai': '3D samurai', classic: 'Retro', 'classic-samurai': 'Retro samurai' };
+  let art = ARTS[store('castlestorm-art')] ? store('castlestorm-art') : 'future';
   document.body.dataset.art = art;
 
   // ---------- layout ----------
@@ -998,7 +998,9 @@
   }
 
   function setArt(v) {
-    art = ARTS[v] ? v : 'painted'; store('castlestorm-art', art); document.body.dataset.art = art; renderPanel();
+    v = ARTS[v] ? v : 'future';
+    art = v.replace('-samurai', ''); theme = v.endsWith('-samurai') ? 'samurai' : 'medieval';   // 3D and Retro come in two sceneries
+    store('castlestorm-art', art); store('castlestorm-theme', theme); document.body.dataset.art = art; renderPanel();
     if (art === 'models') { loadWorld(); loadSprites(); }
     if (Painted.has(art)) Painted.load(art);
     staticKey = ''; draw();
@@ -1105,12 +1107,10 @@
       { id: 'name', type: 'text', label: 'Leaderboard name', max: 12, def: 'King', clean: cleanName, get: () => pname, set: v => { pname = cleanName(v); store('castlestorm-name', pname); } },
       { id: 'diff', type: 'seg', label: 'Difficulty (swarm size)', hint: 'Applies to the next game. Scores are tagged with it.', def: 'normal',
         options: Object.keys(S.DIFFICULTY).map(k => ({ v: k, l: k })), show: v => Math.round(S.DIFFICULTY[v] * 100) + '%',
-        get: () => difficulty, set: v => { difficulty = v; store('castlestorm-difficulty', v); } },
-      { id: 'scene', type: 'seg', label: 'Scenery (3D and Classic styles)', def: 'medieval', hint: 'Medieval: stone walls, English castle. Samurai: wooden walls, Japanese castle.',
-        options: Object.keys(THEMES).map(k => ({ v: k, l: THEMES[k] })), get: () => theme, set: v => { theme = v; store('castlestorm-theme', v); staticKey = ''; draw(); } }
+        get: () => difficulty, set: v => { difficulty = v; store('castlestorm-difficulty', v); } }
     ],
-    video: { label: 'Art style', def: 'painted', hint: 'Painted: a medieval English castle. Samurai: a Japanese castle of the Sengoku era. Future samurai: the same with plasma katanas and cyan light. 3D models and Classic use the scenery set on the Game tab.',
-      styles: Object.keys(ARTS).map(k => ({ v: k, l: ARTS[k] })), get: () => art, set: setArt },
+    video: { label: 'Theme', def: 'future', hint: 'Future samurai: plasma katanas and cyan light. Samurai: a Japanese castle of the Sengoku era. English castle: medieval. 3D: rendered models. Retro: flat drawings.',
+      styles: Object.keys(ARTS).map(k => ({ v: k, l: ARTS[k] })), get: () => theme === 'samurai' && ARTS[art + '-samurai'] ? art + '-samurai' : art, set: setArt },
     canContinue: () => !!g && !rep && g.tick > 0 && !g.over,
     play: () => start(),
     renderBoard: (el, id) => renderBoard(id, el),
