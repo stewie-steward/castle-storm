@@ -21,6 +21,7 @@ function maxedGame(LAYOUT, seed, diff, capMin) {
   g.gold = 0;
   while (!g.over && g.tick < capMin * 3600) {
     if (g.tick % 30 === 0) {                                     // the bot repairs the gate and rebuilds what was shot down (and re-levels it)
+      if (g.offers.length) { const o = g.offers[0], want = g.gate.hp < 700 ? ['masons', 'steel', 'guard', 'drill', 'gold'] : ['steel', 'drill', 'masons', 'guard', 'gold']; Sim.act(g, { a: 'r', k: Sim.REWARD[want.find(k => o.includes(k))].code }); }
       if (g.gate.hp < 600) Sim.act(g, { a: 'g' });
       for (const [s, k] of LAYOUT) { const it = Sim.itemAt(g, s); if (!it) { Sim.act(g, { a: 'b', s, k }); break; } if ((it.lvl || 1) < Sim.MAXLVL) { Sim.act(g, { a: 'u', s }); break; } }
     }

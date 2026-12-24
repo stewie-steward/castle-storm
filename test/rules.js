@@ -167,7 +167,7 @@ t('the king falls: game over, no more actions', () => {
 });
 t('swarms spawn without a break and grow over time; unlocks by time', () => {
   const g = Sim.newGame({ seed: 3 }); run(g, 30); const early = g.en.length + g.kills; assert(early > 5);
-  const types = new Set(); const h = Sim.newGame({ seed: 3 }); for (let i = 0; i < 60 * 60 * 3 && !h.over; i++) { Sim.tick(h); if (i % 30 === 0) h.king.hp = h.king.max; h.en.forEach(e => types.add(e.type)); }
+  const types = new Set(); const h = Sim.newGame({ seed: 3 }); for (let i = 0; i < 60 * 60 * 5 && !h.over; i++) { Sim.tick(h); if (i % 30 === 0) h.king.hp = h.king.max; h.en.forEach(e => types.add(e.type)); }
   for (const k of Sim.EORDER) assert(types.has(k), 'saw ' + k);
   const early2 = Sim.newGame({ seed: 3 }); run(early2, 40); assert(early2.en.every(e => e.type === 'grunt'), 'only grunts before 45 s');
 });
@@ -180,17 +180,17 @@ t('replay code reproduces the game exactly', () => {
   const plan = [[2, 'b', 12, 'a'], [3, 'b', 13, 'a'], [100, 'b', 4, 'B'], [101, 'b', 5, 'A'], [1500, 'b', 15, 'x'], [1600, 'u', 4], [1700, 'u', 12], [2400, 's', 12], [2401, 'b', 12, 'a'], [3000, 'g'], [3600, 'b', 9, 'a'], [3900, 'b', 11, 'a'], [4300, 'u', 5], [4800, 'b', 2, 'F'], [5200, 'u', 15], [5600, 'b', 3, 'R'], [5700, 'b', 6, 'o'], [5800, 'b', 7, 'o'], [5900, 'b', 1, 'T'], [6000, 'g']];
   let i = 0;
   while (!g.over && g.tick < 60 * 600) { while (i < plan.length && plan[i][0] <= g.tick) { const p = plan[i++]; Sim.act(g, p[1] === 'g' ? { a: 'g' } : p[1] === 's' ? { a: 's', s: p[2] } : p[1] === 'u' ? { a: 'u', s: p[2] } : { a: 'b', s: p[2], k: p[3] }); } Sim.tick(g); }
-  const code = Sim.encodeReplay(g, 'Test Name!'); assert(/^SC6\.[0-9a-z]+\.TestName\./.test(code), code);
+  const code = Sim.encodeReplay(g, 'Test Name!'); assert(/^SC7\.[0-9a-z]+\.TestName\./.test(code), code);
   const r = Sim.newReplay(Sim.decodeReplay(code)); while (Sim.replayTick(r));
   assert(g.bossN >= 1 && g.tick > 60 * 120, 'the replayed game reaches the first siege tower (tick ' + g.tick + ')');
   assert.equal(Sim.hash(r.g), Sim.hash(g)); assert.equal(r.g.tick, g.tick); assert.equal(Sim.score(r.g), Sim.score(g));
 });
 t('bad replay codes are rejected', () => {
-  for (const c of ['', 'x', 'SC6.a.b.c.d', 'SC6.zz.Name.10.nightmare.', 'SC6.1.Na.me.10.normal.', 'SC6.1.Name.10.normal.zz', 'CS2.1.Name.10.normal.', 'SC2.1.Name.10.normal.', 'SC1.1.Name.10.normal.']) assert.equal(Sim.decodeReplay(c), null, c);
-  assert(Sim.decodeReplay('SC6.1.Name.10.normal.0:b0B_a:g_b:u2'));
+  for (const c of ['', 'x', 'SC7.a.b.c.d', 'SC7.zz.Name.10.nightmare.', 'SC7.1.Na.me.10.normal.', 'SC7.1.Name.10.normal.zz', 'CS2.1.Name.10.normal.', 'SC2.1.Name.10.normal.', 'SC6.1.Name.10.normal.', 'SC7.1.Name.10.normal.0:r1', 'SC7.1.Name.10.normal.0:s', 'SC1.1.Name.10.normal.']) assert.equal(Sim.decodeReplay(c), null, c);
+  assert(Sim.decodeReplay('SC7.1.Name.10.normal.0:b0B_a:g_b:u2_c:rm'));
 });
 t('replay load says why: other games, version, cut off, messy paste', () => {
-  const OWN = 'SC6.1.Ann.0.normal.', A = 'SC6.1.Ann.0.normal.', B = 'CS7.1.Ann.0.normal.normal.', C = 'CS1.1.2n.Cy.0.l.normal.';
+  const OWN = 'SC7.1.Ann.0.normal.', A = 'SC7.1.Ann.0.normal.', B = 'CS7.1.Ann.0.normal.normal.', C = 'CS1.1.2n.Cy.0.l.normal.';
   const why = c => Sim.decodeReplayWhy(c);
   for (const [c, name] of [[A, 'Castle Storm'], [B, 'Conquering Settlers'], [C, 'Col Strat'], ['ST2.1.2n.Cy.0.l.normal.', 'Col Strat']]) {
     const r = why(c); if (c === OWN) { assert(r.rp, 'own code readable'); continue; }
@@ -198,12 +198,54 @@ t('replay load says why: other games, version, cut off, messy paste', () => {
   }
   const own = Sim.encodeReplay(mk(), 'Ann');
   assert(why('  Code: "' + own.slice(0, 15) + '\n' + own.slice(15) + '".  ').rp, 'quotes, line breaks, a leading word and a full stop are ignored');
-  assert(/older or newer|does not look|incomplete/.test(why(OWN.replace(/^(CS|SC)\d+/, m => m[0] + m[1] + '99')).err), 'another version says so');
+  assert(/other rules/.test(why(OWN.replace(/^(CS|SC)\d+/, m => m[0] + m[1] + '99')).err), 'another version says so');
   assert(why('').err && why('hello').err, 'nonsense gives a message');
   assert(/characters pasted/.test(why('hello').err), 'says how much was pasted');
 });
 t('score = 10 per second + 5 per kill + 100 per siege tower', () => {
   const g = mk(); run(g, 12); g.kills = 3; assert.equal(Sim.score(g), 120 + 15); g.bossKills = 2; assert.equal(Sim.score(g), 120 + 15 + 200);
+});
+// ---- raids, powder carriers, climbers, rewards ----
+t('raids: halfway between the bosses, announced ahead, never the same plan twice in a row', () => {
+  for (const seed of [5, 6, 7]) {
+    const g = Sim.newGame({ seed }), at = [], kinds = []; let warned = 0;
+    for (let i = 0; i < 60 * 800; i++) {
+      g.king.hp = g.king.max; g.gate.hp = g.gate.max; if (i % 600 === 0) g.en = g.en.filter(e => e.boss);
+      const n = g.raidN; if (g.raid && !warned) warned = Sim.secs(g); Sim.tick(g);
+      if (g.raidN > n) { at.push(Math.round(Sim.secs(g))); kinds.push(g.raidLast); assert(Sim.secs(g) - warned >= Sim.RAID.warn - 1.1, 'warning time'); warned = 0; }
+    }
+    assert.deepEqual(at, [195, 345, 495, 645, 795]); for (let i = 1; i < kinds.length; i++) assert.notEqual(kinds[i], kinds[i - 1]);
+  }
+});
+t('a powder carrier blows up at the gate and hurts footmen there; shot in time it pays', () => {
+  const g = mk(); const e = addEnemy(g, 'carrier', 6, 16); run(g, 4); assert(!g.en.includes(e)); assert.equal(g.gate.hp, g.gate.max - Sim.ENEMY.carrier.dmg); assert.equal(g.kills, 0, 'no pay when it gets through');
+  const h = mk(); build(h, 12, 'a'); build(h, 13, 'a'); const w = addEnemy(h, 'carrier', 6, 17.5); w.hp = 10; run(h, 3); assert.equal(h.kills, 1); assert.equal(h.gate.hp, h.gate.max);
+});
+t('climbers go over a side wall while the gate is closed, and can be shot on the rope', () => {
+  const plan = side => { const g = mk(); g.noSpawn = true; g.raid = { kind: 'climb', side, q: .5 }; g.noSpawn = false; g.budget = -1e9; g.tick = Sim.RAID.first * 60 - 1; while (g.raid) { g.tick -= g.tick % 60 === 59 ? 0 : 0; Sim.tick(g); } g.noSpawn = true; return g; };
+  for (const side of ['w', 'e', 'n']) {
+    const g = plan(side); assert(g.en.some(e => e.type === 'climber')); let rope = false, inside = false;
+    for (let i = 0; i < 60 * 25 && !inside; i++) { Sim.tick(g); for (const e of g.en) if (e.type === 'climber') { if (e.climb && e.climb.t > 1) rope = true; if (Sim.inCastle(e.x, e.y)) { assert(!e.climb); inside = true; } } }
+    assert(rope && inside, side + ': on the rope, then inside'); assert(g.gate.hp > 0);
+  }
+});
+t('a beaten boss gives a choice of three different rewards, exactly one is taken', () => {
+  const g = mk(); assert.equal(Sim.act(g, { a: 'r', k: 'c' }), 'none');
+  const beat = () => { const b = Sim.spawnBoss(g, 'w', 'siege'); b.hp = 1; b.x = 2; b.y = 7; build(g, 14, 'x'); run(g, 4); };
+  beat(); assert.equal(g.bossKills, 1); assert.equal(g.offers.length, 1); const o = g.offers[0]; assert.equal(new Set(o).size, 3);
+  const not = Sim.RORDER.find(k => !o.includes(k)); assert.equal(Sim.act(g, { a: 'r', k: Sim.REWARD[not].code }), 'type');
+  assert.equal(Sim.act(g, { a: 'r', k: Sim.REWARD[o[0]].code }), null); assert.equal(g.offers.length, 0); assert.equal(Sim.act(g, { a: 'r', k: Sim.REWARD[o[1]].code }), 'none');
+  const take = k => { const h = mk(), l = [k]; l.n = 1; h.offers.push(l); h.gate.hp = 0; const gold = h.gold; build(h, 12, 'a'); assert.equal(Sim.act(h, { a: 'r', k: Sim.REWARD[k].code }), null); Sim.tick(h); return [h, gold]; };
+  assert(take('masons')[0].gate.hp === Sim.GATE_HP + 100); assert.equal(take('guard')[0].fr.length, 4); assert(Math.abs(take('steel')[0].towers[6].max - Sim.TOWER.arch.hp * 1.06) < 1e-6); assert(Math.abs(Sim.soldMul(take('drill')[0]) - 1.08) < 1e-9);
+});
+t('the flank of a run comes from the seed', () => {
+  const n = {}; for (let s = 1; s <= 300; s++) { const f = Sim.newGame({ seed: s }).flank; n[f] = (n[f] || 0) + 1; } for (const k of 'wen') assert(n[k] > 60, k + ' ' + n[k]);
+});
+t('save and load: the loaded game goes on exactly like the saved one, at any moment', () => {
+  const plan = [[12, 'a'], [13, 'a'], [0, 'F'], [4, 'B'], [16, 'x'], [5, 'A'], [17, 'c'], [3, 'H']];
+  const play = (g, to) => { while (g.tick < to && !g.over) { if (g.tick % 60 === 0) { if (g.offers.length) Sim.act(g, { a: 'r', k: Sim.REWARD[g.offers[0][0]].code }); if (g.gate.hp < 500) Sim.act(g, { a: 'g' }); const w = plan.find(([s]) => !Sim.itemAt(g, s)); if (w) Sim.act(g, { a: 'b', s: w[0], k: w[1] }); } Sim.tick(g); } return g; };
+  for (const at of [1, 3333, 7801, 11777, 15000]) { const g = play(Sim.newGame({ seed: 77 }), at), h = Sim.load(Sim.save(g)); assert.equal(Sim.hash(h), Sim.hash(g)); play(g, at + 1500); play(h, at + 1500); assert.equal(Sim.save(h), Sim.save(g)); }
+  for (const bad of [null, '', 'x', '{}', '{"v":"rules 6","g":{"tick":5}}', JSON.stringify({ v: Sim.VERSION })]) assert.equal(Sim.load(bad), null);
 });
 // ---- siege tower ----
 t('a siege tower arrives at 2:00 and then every 2:30', () => {

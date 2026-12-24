@@ -15,15 +15,15 @@
     samurai: { label: 'Samurai', lamp: 'lantern', amb: 'petals', tint: null, grade: ['#ffcf8a', .12], vig: 'rgba(18,6,4,.42)', shade: .16,
       arrow: ['#2a1a0c', '#e8eef5', '#f2ece0', '#e0483a'], bolt: 'shot', rock: 'ball', oil: 'stones', glowP: '#ffe0a0', glowE: '#ff6a4a', slash: '255,240,225', smoke: ['#8a8680', '#a29c94', '#6a6660'],
       trees: ['beech', 'pine', 'oak', 'pines', 'linden', 'birch', 'beech', 'pines'], badge: ['#ffe9b0', '#b8861c', '#3a1206'], ring: '255,220,150' },
-    future: { label: 'Future samurai', lamp: 'neon', feet: .55, amb: 'motes2', tint: 'rgba(10,30,60,.16)', grade: ['#7fdcff', .07], vig: 'rgba(0,6,16,.5)', shade: .2,
+    future: { label: 'Future samurai', lamp: 'neon', feet: .55, rimE: '#ff9aa4', amb: 'motes2', tint: 'rgba(10,30,60,.16)', grade: ['#7fdcff', .07], vig: 'rgba(0,6,16,.5)', shade: .2,
       arrow: ['#5ff3ff', '#ffffff', '#5ff3ff', '#ff3a4a'], bolt: 'rail', rock: 'plasma', oil: 'plasma', glowP: '#5ff3ff', glowE: '#ff3a4a', slash: '170,250,255', smoke: ['#3a4a5a', '#4a5a6a', '#2a3440'],
       trees: ['oak', 'pine', 'beech', 'pines', 'linden', 'birch', 'oak', 'pines'], badge: ['#d8fbff', '#18a8c0', '#022a33'], ring: '95,243,255' }
   };
   // animated figures (figures.js): the strip each unit uses; looks without strips fall back to the single picture
-  const FIG = { footman: 's_p', archer: 'a_p', king: 'g', grunt: 's_e', raider: 's_e', bow: 'a_e', runner: 'r', brute: 'k_e' }, BOWS = { archer: 1, bow: 1 }, SPEARS = { brute: 1 };
+  const FIG = { footman: 's_p', archer: 'a_p', king: 'g', grunt: 's_e', raider: 's_e', climber: 's_e', carrier: 'r', bow: 'a_e', runner: 'r', brute: 'k_e' }, BOWS = { archer: 1, bow: 1 }, SPEARS = { brute: 1 };
   const STEEL = ['rgba(255,255,255,.30)', 'rgba(255,255,255,.92)', false], TRAIL = { samurai: [STEEL, STEEL], future: [['rgba(47,208,224,.7)', '#e6fdff', true], ['rgba(255,42,74,.7)', '#ffd9de', true]], painted: [STEEL, STEEL] };
   // height on the map in tiles
-  const HGT = { footman: 1.08, archer: 1.06, grunt: 1.08, runner: 1.0, bow: 1.05, raider: 1.08, brute: 1.75 };
+  const HGT = { footman: 1.08, archer: 1.06, grunt: 1.08, runner: 1.0, bow: 1.05, raider: 1.08, climber: 1.05, carrier: 1.02, brute: 1.75 };
   // scenery: trees and props outside the walls (x, y = foot point in tiles); the wood (top left) is dense, the rest sparse and away from the road
   const SCENERY = [
     [.55, 1.1, 0], [1.75, .55, 1], [3.0, 1.0, 2], [4.3, .6, 3], [5.5, 1.2, 1], [.7, 2.7, 4], [2.1, 2.2, 5], [3.6, 2.5, 6], [5.1, 2.9, 0], [.9, 4.4, 7],
@@ -116,6 +116,19 @@
   // fitted sprite size in px (w, h) for maxW x maxH
   function fit(name, maxW, maxH) { const im = img(name); if (!im) return [0, 0]; const s = Math.min(maxW / im.width, maxH / im.height); return [im.width * s, im.height * s]; }
 
+  // what a unit carries: the powder barrel with its burning fuse, the rope of a climber on the wall. (x, y) = its back
+  function kit(c, u, x, y, now, T) {
+    if (u.type === 'carrier') {
+      const r = T * .17; c.fillStyle = '#5a3518'; c.strokeStyle = '#1a0d05'; c.lineWidth = Math.max(1, T * .035); c.beginPath(); c.ellipse(x, y, r, r * 1.25, 0, 0, 7); c.fill(); c.stroke();
+      c.strokeStyle = '#d9a441'; c.lineWidth = Math.max(1, T * .05); c.beginPath(); c.moveTo(x - r * .95, y - r * .45); c.lineTo(x + r * .95, y - r * .45); c.moveTo(x - r * .95, y + r * .45); c.lineTo(x + r * .95, y + r * .45); c.stroke();
+      const f = .8 + .2 * Math.sin(now * 23 + u.id); P.light(c, '#ffb13a', x, y - r * 1.7, T * .3 * f, T * .3 * f, .9); P.light(c, '#fff1c0', x, y - r * 1.7, T * .1, T * .1, 1);
+    } else if (u.type === 'climber' && u.climb && u.climb.t > 0) {
+      const k = Math.min(1, u.climb.t / 3), s = u.climb.side, dx = s === 'w' ? 1 : s === 'e' ? -1 : 0;
+      c.strokeStyle = '#e8d8a8'; c.lineWidth = Math.max(1.5, T * .05); c.beginPath(); c.moveTo(x, y); c.lineTo(x + dx * T * .5, y - T * .8 + (s === 'n' ? T * 1.2 : 0)); c.stroke();
+      c.fillStyle = 'rgba(8,6,4,.85)'; c.fillRect(x - T * .35, y - T * .95, T * .7, 4); c.fillStyle = '#ffd166'; c.fillRect(x - T * .35 + 1, y - T * .95 + 1, (T * .7 - 2) * k, 2);
+    }
+  }
+
   function draw(c, g, v) {
     const { T, CW, CH, dpr, S, sel } = v, L = LOOKS[look];
     const now = performance.now() / 1000, dt = Math.min(.05, now - last || .016); last = now;
@@ -159,7 +172,7 @@
       if (engaged && t && Math.abs(t.x - u.x) > .1) F.face(m, t.x < u.x, now);
       const pose = bowman ? F.bow(m, since, u.cd, engaged, D.cd) : F.melee(m, since, u.cd, engaged, D.cd), strip = FIG[u.type], anim = F.has(look, strip);
       const wall = friend && onWall(u), pc = wall ? pieceAt(u.x, u.y) : null;
-      const lift = wall ? (pc && pc.y1 - pc.key > .3 ? PZ : WH) : 0, h = HGT[u.type] || 1.1, name = u.type === 'raider' ? 'grunt' : u.type;
+      const lift = wall ? (pc && pc.y1 - pc.key > .3 ? PZ : WH) : 0, h = HGT[u.type] || 1.1, name = u.type === 'raider' || u.type === 'climber' ? 'grunt' : u.type === 'carrier' ? 'runner' : u.type;
       const [w, hh] = fit(name, T * h * 1.1, T * h);
       // on the north and south wall walk: drawn after the gatehouse and the towers beside them; on the side walls just after their piece
       const ns = Math.abs(u.y - S.CASTLE.y0) < .45 || Math.abs(u.y - S.CASTLE.y1) < .45;
@@ -172,13 +185,14 @@
         P.shadow(c, x + T * .06 + push * .6, y + T * .2, u.r * T * 1.1, u.r * T * .45, .8);
         if (L.feet) P.light(c, friend ? L.glowP : L.glowE, x, y + T * .18, u.r * T * 1.5, u.r * T * .6, L.feet);
         if (anim) {
-          F.draw(c, look, strip, pose, x + push, y + T * .26 - (pose === 'walk2' ? T * .025 : 0), T * h, dpr, { flip: m.flip, flash });
+          F.draw(c, look, strip, pose, x + push, y + T * .26 - (pose === 'walk2' ? T * .025 : 0), T * h, dpr, { flip: m.flip, flash, rim: friend ? null : L.rimE });
           if (!bowman) F.trail(c, x + push, y + T * .26, T * h, m.flip, since, TRAIL[look][friend ? 0 : 1], SPEARS[u.type]);
         } else {
           const sw = Math.max(0, 1 - since / .3), bob = m.moving ? Math.abs(Math.sin(m.way * 9)) * T * .06 : 0;
           P.stand(c, look + '/' + name, x + (bowman ? -.05 : .16) * dir * Math.sin(sw * 3.14) * T, y + T * .26 - bob, T * h * 1.1, T * h, { flip: m.flip, flash, angle: bowman ? 0 : dir * Math.sin(sw * 3.14) * .22 });
           if (!bowman) F.trail(c, x, y + T * .26, T * h, m.flip, since, TRAIL[look][0], false);
         }
+        kit(c, u, x + (m.flip ? .18 : -.18) * T, y - T * .16, now, T);
         if (u.hp < u.max) bar(c, x, y - T * h * .86, Math.max(u.r * 2.2 * T, T * .5), u.hp / u.max, friend ? '#60a5fa' : '#f87171');
       }]);
     };
@@ -267,7 +281,7 @@
       const mw = T * (ram ? 1.9 : 2.5), mh = T * (ram ? 2.3 : 3.4), [w, h] = fit(e.type, mw, mh);
       boxes.push({ x0: x - w / 2, x1: x + w / 2, y0: y - h, y1: y, key });
       items.push([key, () => {
-        P.shadow(c, x + T * .25, y - T * .15, w * .6, T * .45, .85);
+        P.shadow(c, x + T * .25, y - T * .15, w * .6, T * .45, .85); if (L.rimE) P.light(c, L.glowE, x, y - h * .45, w * .75, h * .6, .5);
         const back = ram && e.docked ? Math.max(0, Math.min(1, 1 - e.cd / S.ENEMY.ram.cd)) * T * .3 : 0, wob = !e.docked ? Math.sin(now * 8) * .015 : 0;
         P.stand(c, look + '/' + e.type, x, y + back, mw, mh, { angle: wob, flip: !ram && e.dock && e.dock.side === 'w' });
         if (!e.docked && Math.random() < dt * 14) parts.emit(x, y - T * .1, 1, { v0: 4, v1: 20, c: P.DUST, add: false, r0: T * .2, r1: T * .35, grow: T * .4, jx: T * .7, l0: .5, l1: 1 });
@@ -408,5 +422,5 @@
     }
     c.restore();
   }
-  root.Painted = { LOOKS, has, load, ready, draw };
+  root.Painted = { kit, LOOKS, has, load, ready, draw };
 })(window);

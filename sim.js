@@ -4,7 +4,7 @@
   'use strict';
   const DT = 1 / 60;
   const W = 12, H = 18;
-  const VERSION = 'rules 6', CODE = 'SC6';          // replay codes of this rules version start with CODE
+  const VERSION = 'rules 7', CODE = 'SC7';          // replay codes of this rules version start with CODE
 
   // ---- map (tile units) ----
   const CASTLE = { x0: 2.5, y0: 5, x1: 9.5, y1: 13 };      // wall centre lines
@@ -93,13 +93,37 @@
     runner: { name: 'Runner', hp: 22,  dmg: 4,  cd: 0.7, spd: 2.3,  r: 0.2,  rng: 0, bounty: 3,  cost: 1.3, from: 45,  w: 5 },
     bow:    { name: 'Archer', hp: 28,  dmg: 5,  cd: 1.3, spd: 1.0,  r: 0.22, rng: 4, bounty: 5,  cost: 2.5, from: 80,  w: 4 },
     brute:  { name: 'Brute',  hp: 260, dmg: 22, cd: 1.5, spd: 0.75, r: 0.42, rng: 0, bounty: 14, cost: 7,   from: 110, w: 3, gateMul: 2 },
+    // runs straight to the gate and blows up there; pays nothing when it gets through
+    carrier: { name: 'Powder carrier', hp: 70, dmg: 60, cd: 1.0, spd: 2.0, r: 0.23, rng: 0, bounty: 6, cost: 2, from: 170, w: 7, sap: true, blast: 1.0, blastDmg: 18 },
+    // only in raids: climbs over a side wall with a hook and goes for the king
+    climber: { name: 'Climber', hp: 50,  dmg: 7,  cd: 0.9, spd: 1.35, r: 0.24, rng: 0, bounty: 7,  cost: 0,   from: 1e9, w: 0 },
     // not in EORDER: only the siege tower brings raiders, straight over the wall
     raider: { name: 'Raider', hp: 70,  dmg: 10, cd: 1.0, spd: 1.5,  r: 0.27, rng: 0, bounty: 6,  cost: 0,   from: 1e9, w: 0 },
     siege:  { name: 'Siege tower', hp: 800, dmg: 0, cd: 99, spd: 0.5, r: 0.9, rng: 0, bounty: 80, cost: 0, from: 1e9, w: 0, boss: true },
     ram:    { name: 'Battering ram', hp: 700, dmg: 60, cd: 2.4, spd: 0.6, r: 0.7, rng: 0, bounty: 90, cost: 0, from: 1e9, w: 0, boss: true, ram: true },
   };
-  const EORDER = ['grunt', 'runner', 'bow', 'brute'];
+  const EORDER = ['grunt', 'runner', 'bow', 'brute', 'carrier'];
   const BOSS = { first: 120, every: 150, gap: 3, firstGap: 1.5 };   // a boss at 2:00, then every 2:30: a siege tower or a battering ram (random)
+  // Groups grow up to raid number `top`; after that only the enemy curve makes them harder.
+  // raids: halfway between two bosses a group with one plan, announced `warn` seconds ahead. Which plan and which side: by chance, never the same plan twice in a row
+  const RAID = { first: 195, every: 150, warn: 14, climb: 3, top: 5, order: ['powder', 'bows', 'climb', 'brutes'] };
+  const RAIDS = {
+    powder: { name: 'Powder carriers', unit: 'carrier', n: 8, grow: 3, side: 's', info: 'They blow up at the gate. Shoot them early or repair the gate.' },
+    bows:   { name: 'Archers', unit: 'bow', n: 8, grow: 3, side: 'we', info: 'They shoot your towers on one side.' },
+    climb:  { name: 'Climbers', unit: 'climber', n: 5, grow: 2, side: 'wen', info: 'They climb over the wall and go for the king.' },
+    brutes: { name: 'Brutes', unit: 'brute', n: 2, grow: 1, side: 's', info: 'Heavy fighters who break the gate.' },
+  };
+  const ESCORT = { n: 6, grow: 1 };       // powder carriers that come with every other raid and with every boss but the first, at the front
+  // reward for a beaten boss: three of these are offered, the player takes one
+  const REWARD = {
+    gold:   { name: 'War chest', code: 'c', gold: 90, grow: 30 },
+    masons: { name: 'Masons', code: 'm', max: 100 },          // gate whole again and 100 HP stronger, also when it was broken
+    steel:  { name: 'Better aim', code: 't', mul: 0.06 },     // all towers
+    drill:  { name: 'Drill', code: 'd', mul: 0.08 },          // footmen and archers
+    guard:  { name: "King's guard", code: 'k', n: 4, king: 50 }, // four footmen on top of the barracks (not replaced), the king 50 HP stronger
+  };
+  const RORDER = ['gold', 'masons', 'steel', 'drill', 'guard'];
+  const FLANK = 0.7;                        // share of the swarms not at the front that come from this run's flank (west, east or north, by chance)
   const HEAL = { unit: 5, tower: 4, gate: 10, king: 5 };                 // per second per hut, everywhere on the map
   const KING_ATK = { dmg: 10, cd: 0.7, rng: 1.3 };
   const MAX_ENEMIES = 260;
@@ -115,7 +139,7 @@
   const ENGAGE = 1.6;                                        // boss hunters fight any enemy this close on their way (attack-move)
   const CHASE = 2.4;                                         // footmen only leave their post for enemies this close
 
-  function mulberry32(a) { return function () { a = (a + 0x6D2B79F5) | 0; let t = Math.imul(a ^ (a >>> 15), 1 | a); t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t; return ((t ^ (t >>> 14)) >>> 0) / 4294967296; }; }
+  function mulberry32(a) { const f = function () { a = (a + 0x6D2B79F5) | 0; let t = Math.imul(a ^ (a >>> 15), 1 | a); t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t; return ((t ^ (t >>> 14)) >>> 0) / 4294967296; }; f.state = () => a; return f; }   // state(): mulberry32(state()) goes on with the same numbers
   const dist = (ax, ay, bx, by) => Math.sqrt((ax - bx) * (ax - bx) + (ay - by) * (ay - by)); // never Math.hypot (not bit-exact across engines)
 
   function newGame(opts) {
@@ -129,7 +153,9 @@
       king: { kind: 'king', x: KING_POS.x, y: KING_POS.y, r: 0.45, nx: 6, ny: 9, hp: KING_HP, max: KING_HP, cd: 0 },
       bld: new Array(NB).fill(null),      // { type, id, busy, prog }
       towers: new Array(NT).fill(null),   // { kind:'tower', type, x, y, r, hp, max, cd }
-      fr: [], en: [], fx: [], log: [], bossN: 0, bossKills: 0,
+      fr: [], en: [], fx: [], log: [], bossN: 0, bossKills: 0, fell: 0,      // fell = tick at which the gate last broke
+      flank: 'wen'[(Math.imul(seed ^ 0x5bd1e995, 0x9e3779b1) >>> 16) % 3],     // from the seed alone, so it is known before the first tick
+      raidN: 0, raid: null, raidLast: '', offers: [], perk: { tow: 0, sold: 0 },
     };
   }
   const secs = g => g.tick * DT;
@@ -137,8 +163,8 @@
   // ---- derived values ----
   const lv = it => it.lvl || 1;
   function sumB(g, type, base, step) { let v = 0; for (const b of g.bld) if (b && b.type === type) v += base + step * (lv(b) - 1); return v; }
-  const towMul = g => 1 + sumB(g, 'armory', 0.2, 0.1);          // tower damage and HP
-  const soldMul = g => 1 + sumB(g, 'tavern', 0.2, 0.1);         // footman and archer damage and HP
+  const towMul = g => 1 + sumB(g, 'armory', 0.2, 0.1) + g.perk.tow;          // tower damage and HP
+  const soldMul = g => 1 + sumB(g, 'tavern', 0.2, 0.1) + g.perk.sold;         // footman and archer damage and HP
   const income = g => BASE_INCOME + sumB(g, 'farm', 1.2, 0.5);
   const healMul = b => 1 + 0.25 * (lv(b) - 1);
   const capOf = (ft, lvl) => FRIEND[ft].cap + (lvl - 1);
@@ -148,7 +174,7 @@
   const isBig = s => s >= NB + NS;
 
   // ---- player actions (the only inputs; logged for replays) ----
-  // {a:'b', s:slot, k:code}  build; {a:'s', s:slot} sell; {a:'u', s:slot} upgrade; {a:'g'} repair / rebuild the gate
+  // {a:'r', k:code} take a reward; {a:'b', s:slot, k:code}  build; {a:'s', s:slot} sell; {a:'u', s:slot} upgrade; {a:'g'} repair / rebuild the gate
   // slot = player slot (SPEC S): single player has only slot 0
   function act(g, a, slot) {
     if (g.over) return 'over';
@@ -195,6 +221,21 @@
       if (s >= NB) { const T = TOWER[it.type], nm = T.hp * DMG_TABLE[it.lvl - 1] * (it.m || 1); it.hp += nm - it.max; it.max = nm; }
       return null;
     }
+    if (a.a === 'r') {
+      const o = g.offers[0]; if (!o) return 'none';
+      const k = RORDER.find(t => REWARD[t].code === a.k); if (!k || o.indexOf(k) < 0) return 'type';
+      g.offers.shift(); const R = REWARD[k], gt = g.gate;
+      if (k === 'gold') g.gold += rewardGold(o.n);
+      else if (k === 'masons') { gt.max += R.max; gt.hp = gt.max; }
+      else if (k === 'steel') g.perk.tow += R.mul;
+      else if (k === 'drill') g.perk.sold += R.mul;
+      else {
+        g.king.max += R.king; g.king.hp = Math.min(g.king.max, g.king.hp + R.king * 2);
+        const F = FRIEND.footman, sm = soldMul(g);
+        for (let i = 0; i < R.n; i++) g.fr.push({ id: g.nextId++, type: 'footman', hunt: i % 2 === 0, src: 'guard', idx: i, x: 5.4 + i * 0.4, y: 10.2, px: 5.4 + i * 0.4, py: 10.2, r: F.r, hp: F.hp * sm, max: F.hp * sm, m: sm, cd: 0, tgt: null, rt: 0 });
+      }
+      return null;
+    }
     if (a.a === 'g') {
       const gt = g.gate, c = gateCost(g);
       if (c == null) return 'full';
@@ -205,6 +246,7 @@
     }
     return 'action';
   }
+  const rewardGold = n => REWARD.gold.gold + REWARD.gold.grow * n;
   function gateCost(g) { return g.gate.hp <= 0 ? 150 : g.gate.hp < g.gate.max ? 40 : null; }
 
   // ---- geometry ----
@@ -283,7 +325,7 @@
       t.hp = 0;
       if (t.kind === 'king') { g.over = true; }
       else if (t.kind === 'tower') { g.towers[t.slot - NB] = null; fx(g, 'boom', t.x, t.y, 0, 0, 0.6); }
-      else if (t.kind === 'gate') fx(g, 'boom', t.x, t.y, 0, 0, 0.8);
+      else if (t.kind === 'gate') { g.fell = g.tick; fx(g, 'boom', t.x, t.y, 0, 0, 0.8); }
       else t.dead = true;
     }
   }
@@ -306,13 +348,47 @@
     const r = g.rng(), q = g.rng();
     let px, py;
     if (r < FRONT) { px = q * W; py = H + 0.8; }                                   // a siege comes mostly from the front (the gate side): 2/3 of all swarms
-    else if (r < FRONT + (1 - FRONT) / 3) { px = q * W; py = -0.8; }                // the rest is shared by the back and the two flanks
-    else if (r < FRONT + (1 - FRONT) * 2 / 3) { px = -0.8; py = q * 12; } else { px = W + 0.8; py = q * 12; }
-    const hpMul = hpScale(g), dm = dmgScale(g);
+    else {                                                                           // the rest: mostly this run's flank, now and then the two other sides
+      const u = (r - FRONT) / (1 - FRONT), o = 'wen'.replace(g.flank, ''), sd = u < FLANK ? g.flank : u < (1 + FLANK) / 2 ? o[0] : o[1];
+      [px, py] = edge(sd, q);
+    }
+    spawnGroup(g, type, n, px, py);
+  }
+  // a point just outside the map on one side; q = 0..1 along it
+  const edge = (sd, q) => sd === 'n' ? [q * W, -0.8] : sd === 'w' ? [-0.8, q * 12] : sd === 'e' ? [W + 0.8, q * 12] : [q * W, H + 0.8];
+  function spawnGroup(g, type, n, px, py, more) {
+    const T = ENEMY[type], hpMul = hpScale(g), dm = dmgScale(g);
     for (let i = 0; i < n; i++) {
       const x = px + (g.rng() - 0.5) * 1.6, y = py + (g.rng() - 0.5) * 1.6;
-      g.en.push({ id: g.nextId++, type, x, y, px: x, py: y, r: T.r, hp: T.hp * hpMul, max: T.hp * hpMul, dm, cd: g.rng() * T.cd, tgt: null, rt: i % 9, lane: (g.rng() - 0.5) * 1.2 });
+      g.en.push(Object.assign({ id: g.nextId++, type, x, y, px: x, py: y, r: T.r, hp: T.hp * hpMul, max: T.hp * hpMul, dm, cd: g.rng() * T.cd, tgt: null, rt: i % 9, lane: (g.rng() - 0.5) * 1.2 }, more ? more(i) : null));
     }
+  }
+  // ---- raids ----
+  const nextRaid = g => RAID.first + g.raidN * RAID.every - secs(g);
+  function planRaid(g) {
+    const list = RAID.order.filter(k => k !== g.raidLast), kind = list[Math.floor(g.rng() * list.length)], R = RAIDS[kind], q = g.rng(), side = R.side[Math.floor(g.rng() * R.side.length)];
+    g.raid = { kind, side, q }; g.raidLast = kind;
+  }
+  const raidSize = g => Math.sqrt(DIFFICULTY[g.difficulty]);
+  function startRaid(g) {
+    const { kind, side, q } = g.raid, R = RAIDS[kind], n = Math.max(1, Math.round((R.n + R.grow * Math.min(g.raidN, RAID.top)) * raidSize(g)));
+    g.raidN++; g.raid = null;
+    if (side === 's') spawnGroup(g, R.unit, n, 3 + q * 6, H + 0.8);
+    else if (kind === 'climb') {
+      const at = side === 'n' ? 4.2 + q * 3.6 : 6 + q * 5;                // the place where they climb, along the wall
+      const [px, py] = side === 'n' ? [at, -0.8] : [side === 'w' ? -0.8 : W + 0.8, at];
+      spawnGroup(g, R.unit, n, px, py, i => {
+        const o = at + (i % 5 - 2) * 0.5, k = WT + ENEMY.climber.r + 0.04;
+        return { climb: { side, x: side === 'w' ? CASTLE.x0 - k : side === 'e' ? CASTLE.x1 + k : o, y: side === 'n' ? CASTLE.y0 - k : o, t: 0 } };
+      });
+    } else { const [px, py] = edge(side, (6 + q * 5) / 12); spawnGroup(g, R.unit, n, px, py); }
+    if (R.unit !== 'carrier') escort(g, g.raidN - 1, q);
+  }
+  const escort = (g, k, q) => spawnGroup(g, 'carrier', Math.round((ESCORT.n + ESCORT.grow * Math.min(k, RAID.top)) * raidSize(g)), 4 + q * 4, H + 0.8);
+  // three different rewards by chance
+  function offer(g) {
+    const l = RORDER.slice(), o = []; while (o.length < 3) o.push(l.splice(Math.floor(g.rng() * l.length), 1)[0]);
+    o.n = g.bossKills; g.offers.push(o);
   }
 
   // ---- unit logic ----
@@ -492,10 +568,11 @@
       }
     }
   }
-  function killReward(g, t) { if (t.dead && !t.counted) { t.counted = true; g.kills++; g.gold += ENEMY[t.type].bounty; if (ENEMY[t.type].boss) { g.bossKills++; fx(g, 'boom', t.x, t.y, 0, 0, 1); } } }
+  function killReward(g, t) { if (t.dead && !t.counted) { t.counted = true; g.kills++; g.gold += ENEMY[t.type].bounty; if (ENEMY[t.type].boss) { g.bossKills++; fx(g, 'boom', t.x, t.y, 0, 0, 1); offer(g); } } }
 
   function enemyTarget(g, e) {
     const T = ENEMY[e.type];
+    if (T.sap) return g.gate.hp > 0 ? g.gate : g.king;          // powder carriers care for nothing else
     const aggro = T.rng > 0 ? T.rng + 0.3 : 2.0;
     // keep a friend target while it stays close: switching between a soldier and the gate every few ticks makes crowds slosh sideways
     // a melee enemy outside a closed gate cannot reach a soldier behind the wall: it would press along the wall following him
@@ -563,7 +640,7 @@
   // kind: 'siege' | 'ram' (random if omitted); side: 'n' | 'w' | 'e' for the siege tower (the ram always goes to the gate)
   function spawnBoss(g, side, kind) {
     const n = g.bossN++, q = g.rng(), r = g.rng(), k = g.rng();
-    if (!kind) kind = k < 0.5 ? 'siege' : 'ram';
+    if (!kind) { kind = k < 0.5 ? 'siege' : 'ram'; if (n) escort(g, n - 1, r); }
     const T = ENEMY[kind];
     const hp = T.hp * (1 + 0.3 * n) * hpScale(g);
     g.lastBoss = kind;
@@ -588,6 +665,14 @@
       const T = ENEMY[e.type];
       e.cd -= DT;
       if (T.boss) { stepBoss(g, e, T); continue; }
+      if (e.climb) {                                               // to the wall, a few seconds on the rope (easy to hit), then inside
+        const C = e.climb, d = dist(e.x, e.y, C.x, C.y); e.eng = false; e.wait = false; e.tgt = g.king;
+        if (d > 0.35) { C.t = 0; stepMove(g, e, C.x, C.y, T.spd * (inWood(e.x, e.y) ? WOOD_SLOW : 1), true); }
+        else if ((C.t += DT) >= RAID.climb) {
+          const k = 0.55 + WT; e.x = C.side === 'w' ? CASTLE.x0 + k : C.side === 'e' ? CASTLE.x1 - k : C.x; e.y = C.side === 'n' ? CASTLE.y0 + k : C.y; e.px = e.x; e.py = e.y; e.climb = null; e.rt = 0;
+        }
+        continue;
+      }
       if (e.tgt && (e.tgt.dead || e.tgt.hp <= 0)) e.tgt = null;
       if (--e.rt <= 0) { e.rt = 10 + (e.id % 7); e.tgt = enemyTarget(g, e); }
       if (!e.tgt) e.tgt = enemyTarget(g, e);
@@ -601,7 +686,7 @@
         let gx = t.nx != null ? t.nx + (t.kind === 'gate' ? e.lane * 0.5 : 0) : t.x, gy = t.ny != null ? t.ny : t.y;
         const w = waypoint(g, e.x, e.y, gx, gy, true);
         let go = true;
-        if (T.rng === 0) {
+        if (T.rng === 0 && !T.sap) {
           if (e.free > 0) e.free--;
           else {
             if ((e.bk = (e.bk | 0) - 1) <= 0) { e.bk = 5; const o = isBlocked(g, e, w[0], w[1]); e.blk = !!o; e.hd = !!o && !!(o.eng || o.hd); }
@@ -621,6 +706,13 @@
           e.x = x + ((e.id % 5) - 2) * 0.12; e.y = y + (((e.id >> 2) % 5) - 2) * 0.12; e.px = e.x; e.py = e.y; e.tgt = g.king; e.rt = 10; e.wait = false;
           fx(g, 'boom', e.x, e.y, 0, 0, 0.4);
         }
+        continue;
+      }
+      if (canHit && T.sap) {                                      // the powder goes off: gate (or king) and the soldiers standing there
+        hurt(g, t, T.dmg * (e.dm || 1) * (t.kind === 'king' ? 0.5 : 1));
+        for (const f of g.fr) if (f.type === 'footman' && !f.dead && dist(e.x, e.y, f.x, f.y) < T.blast) hurt(g, f, T.blastDmg * (e.dm || 1));
+        e.dead = true; e.counted = true; fx(g, 'boom', e.x, e.y, 0, 0, 0.5);
+        if (g.over) return;
         continue;
       }
       if (canHit && e.cd <= 0) {
@@ -701,7 +793,7 @@
     // enemies come in swarms without a break: spend a budget that grows over time
     if (!g.noSpawn) {
       { const u = lateU(g); g.budget += (0.4 + 0.009 * secs(g)) * (1 + LATE.budget * u * u) * DIFFICULTY[g.difficulty] * DT; }
-      if (g.tick % 60 === 0) { if (nextBoss(g) <= 0) spawnBoss(g); spawnWave(g); }
+      if (g.tick % 60 === 0) { if (nextBoss(g) <= 0) spawnBoss(g); if (!g.raid && nextRaid(g) <= RAID.warn) planRaid(g); if (g.raid && nextRaid(g) <= 0) startRaid(g); spawnWave(g); }
     }
     stepTowers(g);
     stepHuts(g);
@@ -719,11 +811,11 @@
 
   function score(g) { return Math.floor(secs(g) * SCORE.perSecond) + g.kills * SCORE.perKill + g.bossKills * SCORE.perBoss; }
 
-  // ---- replay code: SC6.<seed36>.<name>.<end tick36>.<difficulty>.<moves> ----
-  // moves: "<tick36>:<b|s|u|g><slot36><code>" joined by "_"
+  // ---- replay code: SC7.<seed36>.<name>.<end tick36>.<difficulty>.<moves> ----
+  // moves: "<tick36>:<b|s|u|g|r><slot36><code>" joined by "_"
   function encodeReplay(g, name) {
     const nm = String(name || 'King').replace(/[^A-Za-z0-9]/g, '').slice(0, 12) || 'King';
-    const mv = g.log.map(e => e[0].toString(36) + ':' + e[1] + (e[1] === 'g' ? '' : e[2].toString(36)) + e[3]).join('_');
+    const mv = g.log.map(e => e[0].toString(36) + ':' + e[1] + (e[1] === 'g' || e[1] === 'r' ? '' : e[2].toString(36)) + e[3]).join('_');
     return [CODE, g.seed.toString(36), nm, g.tick.toString(36), g.difficulty, mv].join('.');
   }
   // ---- shared by the three games (the same text sits in each sim.js): clean up pasted replay text and recognise the code of another game ----
@@ -753,21 +845,22 @@
     const p = txt.split('.'); if (p.length === 7 && p[6] === '') p.pop();          // a full stop after the code
     const fr = foreignCode(p); if (fr) return fr;
     const m0 = /^SC(\d+)$/.exec(p[0]);
-    if (!m0) return { err: 'This does not look like a replay code (it starts with SC6., ' + txt.length + ' characters pasted, it begins "' + txt.slice(0, 12) + '").' };
-    if (p[0] !== 'SC6') return { err: 'This code was recorded with an older or newer version of the game (' + p[0] + ', this one plays SC6). Replays only run in the version they were recorded in.' };
-    if (p.length !== 6) return { err: 'The code is incomplete or has a stray dot: it has ' + p.length + ' parts, it needs 6 (SC6.seed.name.end.difficulty.moves), ' + txt.length + ' characters pasted. Copy it again with the Copy code button.' };
+    if (!m0) return { err: 'This does not look like a replay code (it starts with ' + CODE + '., ' + txt.length + ' characters pasted, it begins "' + txt.slice(0, 12) + '").' };
+    if (p[0] !== CODE) return { err: 'This code was recorded with other rules (' + p[0] + ', this version plays ' + CODE + '). Replays only run in the version they were recorded in.' };
+    if (p.length !== 6) return { err: 'The code is incomplete or has a stray dot: it has ' + p.length + ' parts, it needs 6 (' + CODE + '.seed.name.end.difficulty.moves), ' + txt.length + ' characters pasted. Copy it again with the Copy code button.' };
     const seed = parseInt(p[1], 36), end = parseInt(p[3], 36);
     if (!isFinite(seed) || !isFinite(end)) return { err: 'The seed or the end time in the code is not readable.' };
     if (!DIFFICULTY[p[4]]) return { err: 'Unknown difficulty "' + p[4] + '" in the code.' };
     if (!/^[A-Za-z0-9]{1,12}$/.test(p[2])) return { err: 'The name in the code is not valid.' };
     const ev = [], toks = p[5] ? p[5].split('_') : [];
     for (let i = 0; i < toks.length; i++) {
-      const tok = toks[i], m = /^([0-9a-z]+):([bsgu])([0-9a-z]?)([A-Za-z]?)$/.exec(tok);
+      const tok = toks[i], m = /^([0-9a-z]+):(?:([gr])([A-Za-z]?)|([bsu])([0-9a-z])([A-Za-z]?))$/.exec(tok);
       if (!m) return { err: 'Move ' + (i + 1) + ' of ' + toks.length + ' ("' + tok.slice(0, 24) + '") is not readable' + (i === toks.length - 1 ? ' - the code may have been cut off at the end, copy it again.' : '.') };
       const t = parseInt(m[1], 36);
       if (m[2] === 'g') ev.push([t, { a: 'g' }]);
-      else if (m[2] === 's' || m[2] === 'u') ev.push([t, { a: m[2], s: parseInt(m[3], 36) }]);
-      else ev.push([t, { a: 'b', s: parseInt(m[3], 36), k: m[4] }]);
+      else if (m[2] === 'r') ev.push([t, { a: 'r', k: m[3] }]);
+      else if (m[4] !== 'b') ev.push([t, { a: m[4], s: parseInt(m[5], 36) }]);
+      else ev.push([t, { a: 'b', s: parseInt(m[5], 36), k: m[6] }]);
     }
     return { rp: { seed, end, name: p[2], difficulty: p[4], events: ev } };
   }
@@ -780,10 +873,35 @@
     tick(g);
     return !g.over && g.tick < r.rp.end;
   }
+  // ---- saving a running game: the whole state as text, the loaded game goes on exactly like the saved one ----
+  // Rebuilding it from the moves would take as long as a fast replay (a run has 50,000 ticks). References between units become ids.
+  const REFS = ['tgt', 'avoid'];
+  function save(g) {
+    const gone = {}, live = new Set([g.gate, g.king]);
+    for (const l of [g.en, g.fr, g.towers]) for (const u of l) if (u) live.add(u);
+    const ref = u => { if (u === g.gate) return 'g'; if (u === g.king) return 'k'; if (!live.has(u)) gone[u.id] = flat(u); return u.id; };      // a target that has just died is kept until it is let go
+    const flat = u => { const o = {}; for (const k in u) if (!REFS.includes(k)) o[k] = u[k]; return o; };
+    const pack = u => { if (!u) return null; const o = flat(u); for (const k of REFS) if (u[k]) o[k + '$'] = ref(u[k]); return o; };
+    const o = {}; for (const k in g) if (!['rng', 'en', 'fr', 'towers', 'offers', 'row'].includes(k)) o[k] = g[k];
+    o.rngState = g.rng.state(); o.en = g.en.map(pack); o.fr = g.fr.map(pack); o.towers = g.towers.map(pack); o.offers = g.offers.map(l => [l.n, l.slice()]); o.gone = gone;
+    return JSON.stringify({ v: VERSION, g: o });
+  }
+  // the saved game, or null when the text is broken or belongs to other rules
+  function load(txt) {
+    try {
+      const w = JSON.parse(txt); if (!w || w.v !== VERSION || !w.g || !(w.g.tick >= 0)) return null;
+      const g = w.g, by = Object.assign({}, g.gone, { g: g.gate, k: g.king });
+      for (const l of [g.en, g.fr, g.towers]) for (const u of l) if (u) by[u.id] = u;
+      for (const l of [g.en, g.fr, g.towers]) for (const u of l) if (u) for (const k of REFS) { const q = u[k + '$']; delete u[k + '$']; if (q !== undefined) u[k] = by[q]; else if (k === 'tgt') u.tgt = null; }
+      g.offers = g.offers.map(([n, l]) => { l.n = n; return l; });
+      g.rng = mulberry32(g.rngState); delete g.rngState; delete g.gone;
+      return g;
+    } catch (e) { return null; }
+  }
   // order-sensitive fingerprint of the game state, for determinism tests
   function hash(g) {
     let h = 0; const add = v => { h = (Math.imul(h, 31) + Math.round(v * 1000)) | 0; };
-    add(g.tick); add(g.gold); add(g.kills); add(g.king.hp); add(g.gate.hp);
+    add(g.tick); add(g.gold); add(g.kills); add(g.king.hp); add(g.gate.hp); add(g.gate.max); add(g.bossN); add(g.raidN); add(g.offers.length); add(g.perk.tow); add(g.perk.sold);
     for (const e of g.en) { add(e.x); add(e.y); add(e.hp); }
     for (const f of g.fr) { add(f.x); add(f.y); add(f.hp); }
     return h;
@@ -793,6 +911,6 @@
   const rankOf = place => place === 1 ? RANKS[0] : place <= 3 ? RANKS[1] : RANKS[2];
 
   const api = { VERSION, CODE, DT, W, H, CASTLE, WT, GATE, KING_POS, WOOD, TUP, BSLOTS, TSLOTS, NB, NT, NS, BIGORDER, MAXLVL, DMG_TABLE, BOSS, capOf, upgCost, baseCost, itemAt, isBig, healMul, nextBoss, spawnBoss, WALLS, GATEBOX, BUILD, BORDER, TOWER, TORDER, FRIEND, ENEMY, EORDER, HEAL, DIFFICULTY, SCORE, START_GOLD, GATE_HP, KING_HP,
-    newGame, tick, act, apply, gateCost, income, towMul, soldMul, score, secs, encodeReplay, decodeReplay, decodeReplayWhy, newReplay, replayTick, hash, rankOf, RANKS, mulberry32, inCastle, waypoint, inWood, POSTS, NWALLPOSTS, towerTarget, TUNE, LADDER, LATE, FRONT, hpScale, dmgScale };
+    newGame, tick, act, apply, gateCost, income, towMul, soldMul, score, secs, encodeReplay, decodeReplay, decodeReplayWhy, newReplay, replayTick, hash, rankOf, RANKS, mulberry32, inCastle, waypoint, inWood, POSTS, NWALLPOSTS, towerTarget, TUNE, LADDER, LATE, FRONT, FLANK, RAID, RAIDS, REWARD, RORDER, rewardGold, nextRaid, save, load, hpScale, dmgScale };
   if (typeof module !== 'undefined' && module.exports) module.exports = api; else root.Sim = api;
 })(typeof self !== 'undefined' ? self : this);

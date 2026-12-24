@@ -8,12 +8,24 @@ A real-time castle defence game for the browser, built for phones (iPhone home-s
 
 ## How to play
 - Your castle stands in the middle of the map: a courtyard with the king in the centre, **6 building slots** inside, **8 small tower slots** on the walls and **4 big slots** in the corner towers. Outside lie a wood (north-west, enemies move 35% slower in it) and grassland.
-- Red enemy swarms come **without a break**, **2/3 of them from the front** (the gate side, south) and the rest from the back and the two flanks: a budget grows every second and is spent on swarms of one enemy type from a random edge. There is no win; you last as long as you can. If the enemies break the gate and kill the king, the game is over.
-- Tap an empty slot to build, tap a building or tower to **upgrade** or sell it (50% of everything you put into it comes back), tap the gate to repair or rebuild it. The game keeps running while you choose.
+- Red enemy swarms come **without a break**, **2/3 of them from the front** (the gate side, south) and most of the rest from the **flank of this run** (left, right or behind, different from run to run; the scouts name it at the start): a budget grows every second and is spent on swarms of one enemy type from a random edge. There is no win; you last as long as you can. If the enemies break the gate and kill the king, the game is over.
+- Tap an empty slot to build, tap a building or tower to **upgrade** or sell it (50% of everything you put into it comes back), tap the gate to repair or rebuild it. When the gate is under half and the gold is there, a sign with the price stands at the gate: one tap repairs it. The game keeps running while you choose.
 - The gate blocks enemies until its HP is gone. Your own soldiers pass through it freely. Enemy melee units attack the nearest soldier in reach, otherwise the gate (or the king once the gate is down); enemy archers also shoot at towers. A melee enemy outside a closed gate cannot reach soldiers behind the wall and does not chase them. Enemy archers only shoot once they are on the map (they keep walking in from the edge until then).
 - **Crowds**: only as many enemies as fit hit the gate at a time, the others wait their turn behind them, but a waiting enemy still hits the gate with 1% of its normal damage (`TUNE.waitChip` in sim.js), so a big crowd wears it down even from behind the front line. Heavy units (brutes, bosses) shove lighter ones aside and get to the front; a boss cannot be pushed away at all.
 - Income: 3 gold per second, +1.2 per farm, plus a bounty for every kill. Start gold 160. Soldiers cost nothing: the building only caps how many it keeps.
 - **Storm**: at 2:00 and then every 2:30 a boss rolls in with rain and lightning, randomly a siege tower or a battering ram. The **siege tower** docks at a wall (mostly a flank, sometimes the back) and sends a few raiders over it. Raiders inside the castle go for the king, and everything you have shoots them first. A docked siege tower is also a ladder: up to 8 melee enemies from outside (within 5 tiles of it, not busy at the gate) gather at it and one climbs in every 2.5 s; they go for the king too. Half of your footmen and archers (alternating as they are trained) attack a boss that has docked: footmen attack-move to it (they fight any enemy within 1.6 tiles on their way first), archers shoot it when it is in range; the other half keep shooting the raiders inside first. Destroy the tower to stop the stream (+80 gold, +100 score). The **battering ram** rolls up to the gate and batters it (60 damage every 2.4 s, a little more with every boss). Destroy it before the gate falls (+90 gold, +100 score); a ram that breaks the gate falls apart.
+
+- **Raids**: at 3:15 and then every 2:30, halfway between two bosses, a group with one plan attacks. It is announced 14 seconds ahead, with arrows at the edge it comes from. Which plan and which side is chance, never the same plan twice in a row. Groups grow until the sixth raid.
+
+| Raid | Comes from | Plan | A good answer |
+|---|---|---|---|
+| Powder carriers | front | run to the gate and blow up | turrets beside the gate, repair |
+| Archers | left or right | shoot the turrets on that side | long range on that side |
+| Climbers | left, right or behind | 3 seconds on the rope, then over the wall to the king | turrets on that side, footmen |
+| Brutes | front | break the gate | heavy bolts, footmen, repair |
+
+  A few powder carriers come with every other raid and with every boss after the first.
+- **Rewards**: a beaten boss gives a choice of one of three rewards, drawn from five: War chest (90 gold, +30 per beaten boss), Masons (the gate whole again and 100 HP stronger for good), Better aim (all turrets +6% damage and HP), Drill (all soldiers +8%), King's guard (4 footmen at once, not replaced when they fall, king +50 HP). The game goes on while you choose.
 
 ## Buildings (inside the castle)
 | Building | Cost | Effect | Each upgrade |
@@ -53,11 +65,13 @@ An archer tower (60) therefore costs 35, 55, 80, 110, 145, 185, 240 and 300. Sel
 | Runner | 22 | 4 / 0.7 s | 2.3 | melee | 3 | after 0:45 |
 | Archer | 28 | 5 / 1.3 s | 1.0 | 4 | 5 | after 1:20 |
 | Brute | 260 | 22 / 1.5 s (x2 vs the gate) | 0.75 | melee | 14 | after 1:50 |
+| Powder carrier | 70 | 60 to the gate once, 18 to footmen beside it (half against the king) | 2.0 | melee | 6, nothing when it gets through | after 2:50 |
+| Climber | 50 | 7 / 0.9 s | 1.35 | melee | 7 | only in raids |
 | Raider | 70 | 10 / 1.0 s | 1.5 | melee | 6 | only from a siege tower |
 | Siege tower | 800 (+30% per boss) | none | 0.5 | docks at a wall | 80 | boss, from 2:00, then every 2:30 |
 | Battering ram | 700 (+30% per boss) | 60 to the gate / 2.4 s | 0.6 | docks at the gate | 90 | boss, random like the siege tower |
 
-Enemy HP grows by 1/400 per second survived. The swarm budget is (0.4 + 0.009 per second survived) per second, times the difficulty. **Late game** (`LATE` in sim.js): after 10:00 every enemy also gets extra HP (+0.8 x u^2) and extra damage (+0.5 x u^2), u = minutes after 10:00 divided by 10, so the swarms keep outgrowing a castle that is already maxed out (no special event, just the curve; chart in `docs/enemy-curve.svg`). 2/3 of all swarms spawn in the south (front), 1/9 each in the north and on both flanks. Gate 1000 HP (repair +300 for 40 gold, rebuild 150 gold), king 400 HP (he fights back: 10 damage, range 1.3).
+Enemy HP grows by 1/400 per second survived. The swarm budget is (0.4 + 0.009 per second survived) per second, times the difficulty. **Late game** (`LATE` in sim.js): after 10:00 every enemy also gets extra HP (+0.8 x u^2) and extra damage (+0.5 x u^2), u = minutes after 10:00 divided by 10, so the swarms keep outgrowing a castle that is already maxed out (no special event, just the curve; chart in `docs/enemy-curve.svg`). 2/3 of all swarms spawn in the south (front), 70% of the rest on the flank of this run, the others on the two remaining sides. Gate 1000 HP (repair +300 for 40 gold, rebuild 150 gold), king 400 HP (he fights back: 10 damage, range 1.3).
 
 ## Settings
 - **Game**: leaderboard **name** (letters and digits) and **difficulty** (Easy / Normal / Hard = swarm budget x0.75 / x1 / x1.3, applies to the next game).
@@ -66,13 +80,13 @@ Enemy HP grows by 1/400 per second survived. The swarm budget is (0.4 + 0.009 pe
 The menu, the leaderboard and the end screen pause the game, and so does a hidden tab.
 
 ## Main menu
-The game opens on the main menu: **Play** (new singleplayer game), **Continue** (the running game), **Join** and **Host** (multiplayer, greyed out for now), **Leaderboard**, **Settings** and **Quit** (back to the hub when played from there; otherwise it closes the tab where the browser allows it and shows a goodbye screen when not). The menu button in the game opens it again and pauses the game. Settings has five tabs (Game, Replay, General, Audio, Video); changes are applied with **Save**, **Reset** restores the defaults, the back arrow discards. Audio is greyed out until the game has sound. Video has **Show FPS** and **Battery saver** (draws at most 30 frames per second and at lower pixel density; the game rules are not affected). Settings > General: **Restart game** reloads the app, **Device info** helps with bug reports, **Delete save data** removes this game's data from the device after a confirmation.
+The game opens on the main menu: **Play** (new singleplayer game), **Continue** (the running game, also after a reload or when the phone has closed the page), **Join** and **Host** (multiplayer, greyed out for now), **Leaderboard**, **Settings** and **Quit** (back to the hub when played from there; otherwise it closes the tab where the browser allows it and shows a goodbye screen when not). The menu button in the game opens it again and pauses the game. Settings has five tabs (Game, Replay, General, Audio, Video); changes are applied with **Save**, **Reset** restores the defaults, the back arrow discards. Audio has mute, volume and effects, shared by all games of the family. Video has **Show FPS**, **Fewer effects** (no flashes; also follows the reduced motion setting of the device) and **Battery saver** (draws at most 30 frames per second and at lower pixel density; the game rules are not affected). Settings > General: **Restart game** reloads the app, **Device info** helps with bug reports, **Delete save data** removes this game's data from the device after a confirmation.
 
 ## Score and leaderboard
 Score = 10 per second survived + 5 per kill + 100 per boss destroyed. Every finished game goes on the leaderboard (main menu, best 20, kept in `localStorage` on the device; Safari and the home-screen app each have their own board). Ranks: 1st Emperor, 2nd and 3rd Duke, the rest Knight.
 
 ## Replays
-Every game is reproducible from its **replay code** (`SC6.<seed>.<name>.<end tick>.<difficulty>.<moves>`) shown on the end screen and in the leaderboard (copy button, play button). The replay player has 1x / 2x / 4x and pause. Codes only work with the same rules version: a balance change makes old codes invalid. The theme is not part of the code (replays show in your current theme).
+Every game is reproducible from its **replay code** (`SC7.<seed>.<name>.<end tick>.<difficulty>.<moves>`) shown on the end screen and in the leaderboard (copy button, play button). The replay player has 1x / 2x / 4x and pause. Codes only work with the same rules version: codes of older rules (`SC6` and before) are named as old and do not play; leaderboard rows from older rules keep their score without the play button. The theme is not part of the code (replays show in your current theme).
 
 ## Run and test locally
 Plain files, no build step: serve the folder (`python3 -m http.server`) and open `index.html`.

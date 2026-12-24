@@ -32,6 +32,7 @@ function run(plan, diff, seed) {
   const list = plan();
   while (!g.over && g.tick < MAX) {
     if (g.tick % 30 === 0) {
+      if (g.offers.length) { const o = g.offers[0], want = g.gate.hp < 700 ? ['masons', 'steel', 'guard', 'drill', 'gold'] : ['steel', 'drill', 'masons', 'guard', 'gold']; Sim.act(g, { a: 'r', k: Sim.REWARD[want.find(k => o.includes(k))].code }); }
       if (g.gate.hp <= 0 || g.gate.hp < 500) Sim.act(g, { a: 'g' });
       for (const [s, k, lvl] of list) {
         const it = Sim.itemAt(g, s);
