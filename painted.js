@@ -152,9 +152,11 @@
       const wall = friend && onWall(u), pc = wall ? pieceAt(u.x, u.y) : null;
       const lift = wall ? (pc && pc.y1 - pc.key > .3 ? PZ : WH) : 0, h = HGT[u.type] || 1.1, name = u.type === 'raider' ? 'grunt' : u.type;
       const [w, hh] = fit(name, T * h * 1.1, T * h);
-      const x = u.x * T, y = (u.y - lift) * T;
-      if (!wall) boxes.push({ x0: x - w / 2, x1: x + w / 2, y0: y + T * .3 - hh, y1: y + T * .3, key: u.y });
-      items.push([wall && pc ? pc.key + .005 : u.y, () => {
+      // on the north and south wall walk: drawn after the gatehouse and the towers beside them; on the side walls just after their piece
+      const ns = Math.abs(u.y - S.CASTLE.y0) < .45 || Math.abs(u.y - S.CASTLE.y1) < .45;
+      const x = u.x * T, y = (u.y - lift) * T, key = wall && pc ? pc.key + (ns ? .5 : .005) : u.y;
+      boxes.push({ x0: x - w / 2, x1: x + w / 2, y0: y + T * .3 - hh, y1: y + T * .3, key, wall });
+      items.push([key, () => {
         const sw = Math.max(0, 1 - (now - m.swing) / .22), bob = moving ? Math.abs(Math.sin(now * 10 + u.id)) * T * .08 : 0;
         P.shadow(c, x + T * .06, y + T * .2, u.r * T * 1.1, u.r * T * .45, .8);
         if (L.feet) P.light(c, friend ? L.glowP : L.glowE, x, y + T * .18, u.r * T * 1.5, u.r * T * .6, L.feet);
@@ -166,27 +168,28 @@
     for (const u of g.en) unit(u, false);
     for (const id of mem.keys()) if (!alive.has(id)) mem.delete(id);
     // an occluder turns see-through while a figure behind it is covered by it
-    const see = (id, x0, y0, x1, y1, key) => {
+    // (archers on the wall walk only make trees and buildings see-through, not the walls, towers and gate they stand on)
+    const see = (id, x0, y0, x1, y1, key, walls) => {
       let hide = false;
       for (const b of boxes) {
-        if (b.key >= key || b.x1 <= x0 || b.x0 >= x1 || b.y1 <= y0 || b.y0 >= y1) continue;
+        if (b.key >= key || (walls && b.wall) || b.x1 <= x0 || b.x0 >= x1 || b.y1 <= y0 || b.y0 >= y1) continue;
         const ov = (Math.min(b.x1, x1) - Math.max(b.x0, x0)) * (Math.min(b.y1, y1) - Math.max(b.y0, y0));
         if (ov > (b.x1 - b.x0) * (b.y1 - b.y0) * .22) { hide = true; break; }
       }
-      const a0 = fade.has(id) ? fade.get(id) : 1, a = a0 + ((hide ? .42 : 1) - a0) * Math.min(1, dt * 9);
+      const a0 = fade.has(id) ? fade.get(id) : 1, a = a0 + ((hide ? .5 : 1) - a0) * Math.min(1, dt * 9);
       fade.set(id, a); return a;
     };
 
     // wall pieces: copies of the board
     for (const p of pieces) {
       const sx = Math.round(p.x0 * T * dpr), sy = Math.round(p.y0 * T * dpr), sw = Math.round(p.x1 * T * dpr) - sx, sh = Math.round(p.y1 * T * dpr) - sy;
-      const a = see(p.id, p.x0 * T, p.y0 * T, p.x1 * T, p.y1 * T, p.key);
+      const a = see(p.id, p.x0 * T, p.y0 * T, p.x1 * T, p.y1 * T, p.key, true);
       items.push([p.key, () => { c.save(); c.setTransform(1, 0, 0, 1, 0, 0); c.globalAlpha = a; c.drawImage(G, sx, sy, sw, sh, sx, sy, sw, sh); c.restore(); }]);
     }
     // gate
     { const gx = S.GATE.x * T, gy = (S.GATE.y + S.WT) * T;
       if (g.gate.hp > 0) {
-        const [w, h] = fit('gate', T * 2.5, T * 2.1), a = see('gate', gx - w / 2, gy - h, gx + w / 2, gy, S.GATE.y + S.WT + .01);
+        const [w, h] = fit('gate', T * 2.5, T * 2.1), a = see('gate', gx - w / 2, gy - h, gx + w / 2, gy, S.GATE.y + S.WT + .01, true);
         items.push([S.GATE.y + S.WT + .01, () => {
           P.stand(c, look + '/gate', gx, gy + T * .04, T * 2.5, T * 2.1, { alpha: a });
           const d = 1 - g.gate.hp / g.gate.max; if (d > .4 && Math.random() < dt * 10 * d) parts.emit(gx, gy - T * .6, 1, { a: -1.57, spread: .5, v0: 8, v1: 24, c: L.smoke, add: false, r0: T * .15, r1: T * .3, grow: T * .3, jx: T * .6, l0: 1, l1: 2 });
@@ -208,7 +211,7 @@
     // towers on the wall and in the corners
     for (let i = 0; i < S.NT; i++) if (g.towers[i]) {
       const t = g.towers[i], big = t.big, x = t.x * T, foot = big ? t.y + BH : t.y + PH - PZ, key = big ? t.y + BH + .01 : t.y + PH + .01, y = foot * T;
-      const mw = T * (big ? 1.9 : 1.12), mh = T * (big ? 2.7 : 1.6), [w, h] = fit(t.type, mw, mh), a = see('t' + i, x - w / 2, y - h, x + w / 2, y - T * .1, key);
+      const mw = T * (big ? 1.9 : 1.12), mh = T * (big ? 2.7 : 1.6), [w, h] = fit(t.type, mw, mh), a = see('t' + i, x - w / 2, y - h, x + w / 2, y - T * .1, key, true);
       const fire = t.cd > (S.TOWER[t.type].cd || 1) - .12;
       items.push([key, () => {
         P.stand(c, look + '/' + t.type, x, y + T * .03, mw, mh, { alpha: a, squash: fire ? .96 : 1 });
