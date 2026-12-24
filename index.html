@@ -75,6 +75,65 @@
   #btag.hot { color:#fca5a5; }
   #panel .grid.one { grid-template-columns:1fr; }
   #rtag { position:absolute; left:0; right:0; top:2px; text-align:center; color:var(--gold); font-weight:700; font-size:12px; letter-spacing:1px; pointer-events:none; display:none; text-shadow:0 0 4px #000; }
+
+  /* page chrome of the painted looks (body[data-art]); the menu screens are ui.js and stay as they are */
+  body[data-art=painted] { --text:#fbf0d4; --muted:#cbb387; --gold:#ffd166; --panel:#3a2614; background:#1c130b; }
+  body[data-art=painted] #topbar { background:#1c130b; }
+  body[data-art=painted] #app { background:linear-gradient(#1c130b99,#1c130bcc),#1c130b url(assets/painted/wood.webp) center/cover; }
+  body[data-art=painted] #hud { background:linear-gradient(#4a3019ee,#2a1a0dee); border:1px solid #b98a46; border-radius:10px; padding:3px 6px; margin-bottom:4px; box-shadow:inset 0 1px 0 #ffe2a033,0 2px 6px #0008; text-shadow:0 1px 2px #000; }
+  body[data-art=painted] .ib { background:linear-gradient(#6b4a28,#33200f); border:1px solid #e0b870; color:#fbf0d4; box-shadow:0 2px 5px #0009; }
+  body[data-art=painted] .bar { background:#1a1008; border:1px solid #b98a46; box-shadow:inset 0 1px 3px #000c; }
+  body[data-art=painted] #gateF { background:linear-gradient(#e0a040,#8a5a12) !important; }
+  body[data-art=painted] #kingF { background:linear-gradient(#6aa0ff,#2050b0) !important; }
+  body[data-art=painted] canvas { outline:2px solid #b98a46; box-shadow:0 0 0 1px #2a1a0d,0 3px 12px #000a; border-radius:6px; }
+  body[data-art=painted] .btn, body[data-art=painted] #rbar button, body[data-art=painted] .mini { background:linear-gradient(#f6e7c1,#d9bd86); color:#2b1a09; border:2px solid #8a6330; box-shadow:inset 0 1px 0 #fff8,0 2px 5px #0009; }
+  body[data-art=painted] .btn small, body[data-art=painted] .btn .c { color:#6d4f27; }
+  body[data-art=painted] .btn .c { color:#8a4a06; }
+  body[data-art=painted] .btn.red { color:#a3231b; }
+  body[data-art=painted] .btn.act, body[data-art=painted] #rbar button.on { border-color:#fff1b0; background:linear-gradient(#ffe38a,#e0a02c); color:#2b1a09; box-shadow:0 0 10px #ffc94a99; }
+  body[data-art=painted] #panel .ttl, body[data-art=painted] #panel .hint { text-shadow:0 1px 3px #000; }
+  body[data-art=painted] #panel .ttl { font-family:Georgia,'Times New Roman',serif; color:#ffe2a0; }
+  body[data-art=painted] #msg { background:rgba(28,19,11,.9); }
+  body[data-art=painted] #msg h1 { font-family:Georgia,'Times New Roman',serif; color:#ffe2a0; text-shadow:0 2px 6px #000; }
+  body[data-art=painted] #msg button.go { background:linear-gradient(#5b8fe0,#24519c); border:2px solid #e0b870; }
+
+  body[data-art=samurai] { --text:#fbeee6; --muted:#d8b9a0; --gold:#ffcf6e; --panel:#2a0d10; background:#120709; }
+  body[data-art=samurai] #topbar { background:#120709; }
+  body[data-art=samurai] #app { background:linear-gradient(#120709a8,#120709d0),#120709 url(assets/samurai/wood.webp) center/cover; }
+  body[data-art=samurai] #hud { background:linear-gradient(#2a0d10ee,#120608ee); border:1px solid #c99a48; border-radius:4px; padding:3px 6px; margin-bottom:4px; box-shadow:inset 0 0 0 1px #7a1018,0 2px 6px #0008; text-shadow:0 1px 2px #000; }
+  body[data-art=samurai] .ib { background:radial-gradient(#4a1418,#1a0709); border:1px solid #e0b870; color:#ffeab5; box-shadow:0 0 0 2px #120608,0 2px 5px #0009; }
+  body[data-art=samurai] .bar { background:#120608; border:1px solid #c99a48; border-radius:3px; }
+  body[data-art=samurai] .bar i { border-radius:2px; }
+  body[data-art=samurai] #gateF { background:linear-gradient(#c3242c,#7a1018) !important; }
+  body[data-art=samurai] #kingF { background:linear-gradient(#3f63c8,#16285a) !important; }
+  body[data-art=samurai] canvas { outline:2px solid #c99a48; border-radius:3px; box-shadow:0 0 0 2px #7a1018,0 3px 12px #000a; }
+  body[data-art=samurai] .btn, body[data-art=samurai] #rbar button, body[data-art=samurai] .mini { background:linear-gradient(#38161c,#140709); color:#fbeee6; border:1px solid #b98a46; border-radius:4px; box-shadow:inset 0 1px 0 #ffd98a33,0 2px 5px #0009; }
+  body[data-art=samurai] .btn small { color:#d3b3a0; }
+  body[data-art=samurai] .btn.red { color:#ff8a7a; }
+  body[data-art=samurai] .btn.act, body[data-art=samurai] #rbar button.on { border-color:#ffe2a0; background:linear-gradient(#c3242c,#7a1018); color:#fff3e4; box-shadow:0 0 10px #ff6a5a88; }
+  body[data-art=samurai] #panel .ttl, body[data-art=samurai] #msg h1 { font-family:'Shippori Mincho B1','Hiragino Mincho ProN','Yu Mincho',Georgia,serif; color:#ffeab5; text-shadow:0 1px 3px #000; letter-spacing:.5px; }
+  body[data-art=samurai] #panel .hint { text-shadow:0 1px 3px #000; }
+  body[data-art=samurai] #msg { background:rgba(18,7,9,.9); }
+  body[data-art=samurai] #msg button.go { background:linear-gradient(#c3242c,#7a1018); border:1px solid #e0b870; border-radius:4px; }
+
+  body[data-art=future] { --text:#e6fdff; --muted:#86c6d2; --gold:#5ff3ff; --panel:#071624; background:#03060e; }
+  body[data-art=future] #topbar { background:#03060e; }
+  body[data-art=future] #app { background:linear-gradient(#03060e99,#03060ecc),#03060e url(assets/future/wood.webp) center/cover; }
+  body[data-art=future] #hud { background:linear-gradient(#0a1a2aee,#040a14ee); border:1px solid #2fd0e0; border-radius:2px 12px 2px 12px; padding:3px 6px; margin-bottom:4px; box-shadow:0 0 10px #2fd0e055,inset 0 0 12px #2fd0e022; text-shadow:0 0 6px #2fd0e088,0 1px 2px #000; }
+  body[data-art=future] .ib { background:radial-gradient(#0e2c3c,#050c16); border:1px solid #5ff3ff; color:#e6fdff; box-shadow:0 0 8px #2fd0e077; }
+  body[data-art=future] .bar { background:#020812; border:1px solid #2fd0e0aa; border-radius:2px 7px 2px 7px; box-shadow:0 0 6px #2fd0e033; }
+  body[data-art=future] .bar i { border-radius:0; }
+  body[data-art=future] #gateF { background:linear-gradient(90deg,#ff3a4a,#ff8a5a) !important; box-shadow:0 0 8px #ff3a4a; }
+  body[data-art=future] #kingF { background:linear-gradient(90deg,#1aa8c0,#5ff3ff) !important; box-shadow:0 0 8px #5ff3ff; }
+  body[data-art=future] canvas { outline:1px solid #2fd0e0; border-radius:2px 14px 2px 14px; box-shadow:0 0 0 1px #03060e,0 0 14px #2fd0e066; }
+  body[data-art=future] .btn, body[data-art=future] #rbar button, body[data-art=future] .mini { background:linear-gradient(#0c2234,#050c16); color:#e6fdff; border:1px solid #2fd0e099; border-radius:2px 10px 2px 10px; box-shadow:0 0 6px #2fd0e033; }
+  body[data-art=future] .btn small { color:#86c6d2; }
+  body[data-art=future] .btn.red { color:#ff7a8a; }
+  body[data-art=future] .btn.act, body[data-art=future] #rbar button.on { border-color:#5ff3ff; background:linear-gradient(#0f4a5e,#062030); box-shadow:0 0 12px #2fd0e0aa; color:#fff; }
+  body[data-art=future] #panel .ttl, body[data-art=future] #msg h1 { letter-spacing:1.5px; text-transform:uppercase; color:#d8fbff; text-shadow:0 0 8px #2fd0e0aa; }
+  body[data-art=future] #panel .hint { text-shadow:0 0 6px #000; }
+  body[data-art=future] #msg { background:rgba(3,6,14,.9); }
+  body[data-art=future] #msg button.go { background:linear-gradient(#1aa8c0,#0a5a6e); border:1px solid #5ff3ff; border-radius:2px 12px 2px 12px; box-shadow:0 0 12px #2fd0e0aa; }
 </style>
 </head>
 <body>
@@ -119,9 +178,10 @@
       localStorage.setItem('castlestorm-board', JSON.stringify(all)); localStorage.removeItem(k);
     }
   } catch (e) {}
-  // Art style (render only): painted (default), models (rendered 3D sprites), classic (vector drawings). `theme` (medieval / samurai) is the scenery of the last two.
-  const ARTS = { painted: 'Painted', models: '3D models', classic: 'Classic' };
+  // Art style (render only): the painted looks (painted = European medieval, default; samurai; future samurai, see painted.js), models (rendered 3D sprites), classic (vector drawings). `theme` (medieval / samurai) is the scenery of the last two.
+  const ARTS = { painted: 'Painted', samurai: 'Samurai', future: 'Future samurai', models: '3D models', classic: 'Classic' };
   let art = ARTS[store('castlestorm-art')] ? store('castlestorm-art') : 'painted';
+  document.body.dataset.art = art;
 
   // ---------- layout ----------
   function resize() {
@@ -297,6 +357,19 @@
   function flashMsg(t, dur, top) { flashTxt = t; flashT = dur || 1.6; flashTop = !!top; }
   function btn(html, cls, fn, cost) { const b = document.createElement('button'); b.className = 'btn ' + (cls || ''); b.innerHTML = html; b.onclick = fn; if (cost != null) b.dataset.cost = cost; return b; }
   let panelSig = '';
+  // names in the build panel per painted look (render only: same rules, costs and codes)
+  const LABELS = {
+    samurai: { tavern: { name: 'Dojo' }, hut: { name: 'Shrine' }, arch: { name: 'Watch turret' },
+      oil: { name: 'Stone drop', info: 'Drops stones on everything at the wall foot. Short range, hits groups.' },
+      xbow: { name: 'Gun turret', tag: 'matchlocks', info: 'Slow, heavy matchlock shots, long range. Shoots the enemy farthest away.' },
+      cata: { name: 'Cannon', info: 'Cannonballs hit every enemy in a small area. Aims at the biggest group.' } },
+    future: { tavern: { name: 'Dojo' }, hut: { name: 'Med shrine' }, arch: { name: 'Watch turret', info: 'Fast, light energy arrows.' },
+      oil: { name: 'Flame vent', info: 'Burns everything at the wall foot with plasma. Short range, hits groups.' },
+      xbow: { name: 'Railgun', tag: 'heavy rails', info: 'Slow, heavy rail shots, long range. Shoots the enemy farthest away.' },
+      cata: { name: 'Plasma mortar', info: 'Plasma shells hit every enemy in a small area. Aims at the biggest group.' } }
+  };
+  const lab = (type, d) => Object.assign({}, d, (LABELS[art] || {})[type]);
+  const many = type => lab(type, S.TOWER[type] || S.BUILD[type]).name.toLowerCase() + 's';
   function renderPanel() {
     panel.innerHTML = '';
     if (!g) return;
@@ -304,7 +377,7 @@
     const gold = g.gold;
     if (sel == null) {
       const h = document.createElement('div'); h.className = 'hint';
-      h.textContent = 'Tap an empty slot to build: buildings in the courtyard, archer towers or oil cauldrons on the small wall slots, crossbows and catapults in the four corner towers. Tap something built to upgrade (up to level 9) or sell it.';
+      h.textContent = 'Tap an empty slot to build: buildings in the courtyard, ' + many('arch') + ' or ' + many('oil') + ' on the small wall slots, ' + many('xbow') + ' and ' + many('cata') + ' in the four corner towers. Tap something built to upgrade (up to level 9) or sell it.';
       panel.appendChild(h);
       return;
     }
@@ -317,20 +390,20 @@
       else row.appendChild(btn('<b>' + (g.gate.hp <= 0 ? 'Rebuild gate' : 'Repair gate (+300)') + '</b><span class="c">' + c + ' gold</span>', gold < c ? 'poor' : '', () => doAct({ a: 'g' }), c));
       row.appendChild(btn('<b>Close</b>', '', () => { sel = null; renderPanel(); }));
       panel.appendChild(row);
-      const h = document.createElement('div'); h.className = 'hint'; h.textContent = 'Enemies must break the gate before they can enter. The healing hut repairs it slowly.'; panel.appendChild(h);
+      const h = document.createElement('div'); h.className = 'hint'; h.textContent = 'Enemies must break the gate before they can enter. The ' + lab('hut', S.BUILD.hut).name.toLowerCase() + ' repairs it slowly.'; panel.appendChild(h);
       return;
     }
     const isB = sel < S.NB, big = S.isBig(sel), item = S.itemAt(g, sel);
     if (!item) {
       const t = document.createElement('div'); t.className = 'ttl'; t.innerHTML = '<span>' + (isB ? 'Build in the courtyard' : big ? 'Build a big defense' : 'Build on the wall') + '</span><span id="pgold" style="color:var(--gold)">' + Math.floor(gold) + ' gold</span>';
       panel.appendChild(t);
-      const list = isB ? S.BORDER.map(k => ({ code: S.BUILD[k].code, d: S.BUILD[k] })) : (big ? S.BIGORDER : S.TORDER).map(k => ({ code: S.TOWER[k].code, d: S.TOWER[k] }));
+      const list = isB ? S.BORDER.map(k => ({ code: S.BUILD[k].code, d: lab(k, S.BUILD[k]) })) : (big ? S.BIGORDER : S.TORDER).map(k => ({ code: S.TOWER[k].code, d: lab(k, S.TOWER[k]) }));
       const grid = document.createElement('div'); grid.className = 'grid' + (isB ? '' : list.length === 1 ? ' one' : ' two');
       for (const it of list) grid.appendChild(btn('<span><b>' + it.d.name + '</b> <span class="c">' + it.d.cost + '</span></span><small>' + it.d.tag + '</small>', gold < it.d.cost ? 'poor' : '', () => doAct({ a: 'b', s: sel, k: it.code }), it.d.cost));
       panel.appendChild(grid);
-      if (!isB) { const h = document.createElement('div'); h.className = 'hint s'; h.textContent = big ? 'Corner tower: big defenses with long range.' : 'Small wall slot: archers shoot far, oil cauldrons scald everything at the wall foot (short range). Big defenses go into the four corner towers.'; panel.appendChild(h); }
+      if (!isB) { const h = document.createElement('div'); h.className = 'hint s'; h.textContent = big ? 'Corner tower: big defenses with long range.' : 'Small wall slot: ' + many('arch') + ' shoot far, ' + many('oil') + ' hit everything at the wall foot (short range). Big defenses go into the four corner towers.'; panel.appendChild(h); }
     } else {
-      const d = isB ? S.BUILD[item.type] : S.TOWER[item.type], lvl = item.lvl || 1, maxed = lvl >= S.MAXLVL;
+      const d = lab(item.type, isB ? S.BUILD[item.type] : S.TOWER[item.type]), lvl = item.lvl || 1, maxed = lvl >= S.MAXLVL;
       const t = document.createElement('div'); t.className = 'ttl'; t.innerHTML = '<span>' + d.name + '<small>Level ' + lvl + ' / ' + S.MAXLVL + '</small>' + (isB ? '' : '<small id="php">' + hpN(item.hp) + ' / ' + Math.round(item.max) + ' HP</small>') + '</span>';
       panel.appendChild(t);
       const h = document.createElement('div'); h.className = 'hint s';
@@ -922,15 +995,15 @@
   }
 
   function setArt(v) {
-    art = ARTS[v] ? v : 'painted'; store('castlestorm-art', art);
+    art = ARTS[v] ? v : 'painted'; store('castlestorm-art', art); document.body.dataset.art = art; renderPanel();
     if (art === 'models') { loadWorld(); loadSprites(); }
-    if (art === 'painted') Painted.load();
+    if (Painted.has(art)) Painted.load(art);
     staticKey = ''; draw();
   }
-  if (art === 'models') { loadWorld(); loadSprites(); } else if (art === 'painted') Painted.load();
+  if (art === 'models') { loadWorld(); loadSprites(); } else if (Painted.has(art)) Painted.load(art);
   function draw() {
     if (!g || !T || !CW) return;
-    if (art === 'painted' && Painted.ready()) {
+    if (Painted.has(art) && Painted.ready(art)) {
       Painted.draw(ctx, g, { T, CW, CH, dpr, S, sel });
       drawStorm(ctx, performance.now() / 1000);
       drawFlash(ctx);
@@ -1033,7 +1106,7 @@
       { id: 'scene', type: 'seg', label: 'Scenery (3D and Classic styles)', def: 'medieval', hint: 'Medieval: stone walls, English castle. Samurai: wooden walls, Japanese castle.',
         options: Object.keys(THEMES).map(k => ({ v: k, l: THEMES[k] })), get: () => theme, set: v => { theme = v; store('castlestorm-theme', v); staticKey = ''; draw(); } }
     ],
-    video: { label: 'Art style', def: 'painted', hint: 'Painted: rendered miniatures. 3D models and Classic use the scenery set on the Game tab.',
+    video: { label: 'Art style', def: 'painted', hint: 'Painted: a medieval English castle. Samurai: a Japanese castle of the Sengoku era. Future samurai: the same with plasma katanas and cyan light. 3D models and Classic use the scenery set on the Game tab.',
       styles: Object.keys(ARTS).map(k => ({ v: k, l: ARTS[k] })), get: () => art, set: setArt },
     canContinue: () => !!g && !rep && g.tick > 0 && !g.over,
     play: () => start(),
