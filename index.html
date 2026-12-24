@@ -156,6 +156,8 @@
 <script src="ui.js"></script>
 <script src="sim.js"></script>
 <script src="paint.js"></script>
+<script src="frames.js"></script>
+<script src="figures.js"></script>
 <script src="painted.js"></script>
 <script>
 (function () {
@@ -330,7 +332,7 @@
 
   // ---------- input / panel ----------
   // the painted looks draw towers, buildings and the gate standing up from their place: taps are matched to the middle of the picture
-  const LIFT = { small: .62, big: .85, bld: .25, gate: .75 }, NOLIFT = { small: 0, big: 0, bld: 0, gate: 0 };
+  const LIFT = { small: .62, big: .92, bld: .25, gate: .75 }, NOLIFT = { small: 0, big: 0, bld: 0, gate: 0 };
     function slotAt(x, y) {
     let best = null, bd = 1e9;
     const L = Painted.has(art) ? LIFT : NOLIFT;
@@ -938,7 +940,7 @@
     c.restore();
   }
   function drawFx(c, f) {
-    if (f.age < 0) return;
+    if (f.age < 0 || f.age > f.life) return;
     const p = Math.min(1, f.age / f.life);
     if (f.k === 'arrow' || f.k === 'earrow' || f.k === 'bolt') {
       // a real arrow / bolt: flies on an arc from the launch height (tower platform, wall, ground) down to the target, pointing along its path
