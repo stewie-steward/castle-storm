@@ -103,9 +103,9 @@
 
   function badge(c, x, y, lvl, T, L) {
     if (lvl < 2) return;
-    const r = T * .2, gr = c.createRadialGradient(x - r * .3, y - r * .4, 1, x, y, r); gr.addColorStop(0, L.badge[0]); gr.addColorStop(1, L.badge[1]);
+    const r = Math.max(8, T * .2), gr = c.createRadialGradient(x - r * .3, y - r * .4, 1, x, y, r); gr.addColorStop(0, L.badge[0]); gr.addColorStop(1, L.badge[1]);
     c.fillStyle = gr; c.strokeStyle = L.badge[2]; c.lineWidth = 1.5; c.beginPath(); c.arc(x, y, r, 0, 7); c.fill(); c.stroke();
-    c.fillStyle = L.badge[2]; c.font = '800 ' + Math.round(T * .28) + 'px system-ui,sans-serif'; c.textAlign = 'center'; c.textBaseline = 'middle'; c.fillText(String(lvl), x, y + .5);
+    c.fillStyle = L.badge[2]; c.font = '800 ' + Math.max(11, Math.round(T * .28)) + 'px system-ui,sans-serif'; c.textAlign = 'center'; c.textBaseline = 'middle'; c.fillText(String(lvl), x, y + .5);
   }
   function bar(c, x, y, w, f, col) {
     c.fillStyle = 'rgba(8,6,4,.85)'; c.fillRect(x - w / 2 - 1, y - 1, w + 2, 5);

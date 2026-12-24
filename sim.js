@@ -64,7 +64,7 @@
   // ---- balance ----
   const START_GOLD = 160, BASE_INCOME = 3.0, GATE_HP = 1000, KING_HP = 400;
   const DIFFICULTY = { easy: 0.75, normal: 1, hard: 1.3 };
-  const SCORE = { perSecond: 10, perKill: 5, perBoss: 100 };
+  const SCORE = { perSecond: 10, perKill: 5, perBoss: 100, level: { easy: 0.8, normal: 1, hard: 1.3 } };   // level: factor on the sum; it only counts points, no replay depends on it
   const MAXLVL = 9, UPG_MUL = [0.6, 0.9, 1.3, 1.8, 2.4, 3.1, 4.0, 5.0];   // upgrade from level n costs base cost x UPG_MUL[n-1]
   const DMG_TABLE = [1, 1.2, 1.4, 1.6, 1.8, 2.0, 2.2, 2.4, 2.6];           // towers: +20% damage and HP per level (literal table, no Math.pow in the sim)
   const BUILD = {
@@ -809,7 +809,8 @@
     if (g.fx.length && g.fx[0].age > g.fx[0].life) g.fx = g.fx.filter(f => f.age <= f.life);
   }
 
-  function score(g) { return Math.floor(secs(g) * SCORE.perSecond) + g.kills * SCORE.perKill + g.bossKills * SCORE.perBoss; }
+  const points = g => Math.floor(secs(g) * SCORE.perSecond) + g.kills * SCORE.perKill + g.bossKills * SCORE.perBoss;   // before the factor of the level
+  function score(g) { return Math.floor(points(g) * SCORE.level[g.difficulty] + 1e-6); }
 
   // ---- replay code: SC7.<seed36>.<name>.<end tick36>.<difficulty>.<moves> ----
   // moves: "<tick36>:<b|s|u|g|r><slot36><code>" joined by "_"
@@ -911,6 +912,6 @@
   const rankOf = place => place === 1 ? RANKS[0] : place <= 3 ? RANKS[1] : RANKS[2];
 
   const api = { VERSION, CODE, DT, W, H, CASTLE, WT, GATE, KING_POS, WOOD, TUP, BSLOTS, TSLOTS, NB, NT, NS, BIGORDER, MAXLVL, DMG_TABLE, BOSS, capOf, upgCost, baseCost, itemAt, isBig, healMul, nextBoss, spawnBoss, WALLS, GATEBOX, BUILD, BORDER, TOWER, TORDER, FRIEND, ENEMY, EORDER, HEAL, DIFFICULTY, SCORE, START_GOLD, GATE_HP, KING_HP,
-    newGame, tick, act, apply, gateCost, income, towMul, soldMul, score, secs, encodeReplay, decodeReplay, decodeReplayWhy, newReplay, replayTick, hash, rankOf, RANKS, mulberry32, inCastle, waypoint, inWood, POSTS, NWALLPOSTS, towerTarget, TUNE, LADDER, LATE, FRONT, FLANK, RAID, RAIDS, REWARD, RORDER, rewardGold, nextRaid, save, load, hpScale, dmgScale };
+    newGame, tick, act, apply, gateCost, income, towMul, soldMul, score, points, secs, encodeReplay, decodeReplay, decodeReplayWhy, newReplay, replayTick, hash, rankOf, RANKS, mulberry32, inCastle, waypoint, inWood, POSTS, NWALLPOSTS, towerTarget, TUNE, LADDER, LATE, FRONT, FLANK, RAID, RAIDS, REWARD, RORDER, rewardGold, nextRaid, save, load, hpScale, dmgScale };
   if (typeof module !== 'undefined' && module.exports) module.exports = api; else root.Sim = api;
 })(typeof self !== 'undefined' ? self : this);

@@ -112,6 +112,12 @@
   body[data-art=future] .btn.act, body[data-art=future] #rbar button.on { border-color:#5ff3ff; background:linear-gradient(#0f4a5e,#062030); box-shadow:0 0 12px #2fd0e0aa; color:#fff; }
   body[data-art=future] #panel .ttl { letter-spacing:1.5px; text-transform:uppercase; color:#d8fbff; text-shadow:0 0 8px #2fd0e0aa; }
   body[data-art=future] #panel .hint { text-shadow:0 0 6px #000; }
+  /* a phone held sideways: the castle on the left over the full height, everything else beside it */
+  @media (orientation:landscape) and (max-height:540px) {
+    #app { max-width:none; display:grid; grid-template-columns:minmax(0,1fr) minmax(300px,390px); grid-template-rows:auto 1fr auto; gap:0 10px; padding:calc(env(safe-area-inset-top) + 6px) calc(env(safe-area-inset-right) + 8px) calc(env(safe-area-inset-bottom) + 4px) calc(env(safe-area-inset-left) + 8px); }
+    #topbar { height:env(safe-area-inset-top); }
+    #wrap { grid-column:1; grid-row:1 / 4; } #hud { grid-column:2; grid-row:1; } #panel, #rbar { grid-column:2; grid-row:3; height:auto; min-height:136px; }
+  }
 </style>
 </head>
 <body>
@@ -233,8 +239,9 @@
     const best = !board.some(q => q.score >= sc && q !== g.row);
     if (!g.row) { g.row = { id: Date.now(), name: pname, score: sc, t: Math.round(t), kills: g.kills, bosses: g.bossKills, diff: g.difficulty, code }; board.push(g.row); trimBoard(); saveBoard(); }
     saver.clear();
-    const row = g.row, sec = Math.floor(t), rows = [['Time (' + sec + ' s \u00d7 ' + S.SCORE.perSecond + ')', sec * S.SCORE.perSecond], ['Kills (' + g.kills + ' \u00d7 ' + S.SCORE.perKill + ')', g.kills * S.SCORE.perKill]];
+    const row = g.row, inTime = Math.floor(t * S.SCORE.perSecond), rows = [['Time (' + inTime / S.SCORE.perSecond + ' s \u00d7 ' + S.SCORE.perSecond + ')', inTime], ['Kills (' + g.kills + ' \u00d7 ' + S.SCORE.perKill + ')', g.kills * S.SCORE.perKill]];
     if (g.bossKills) rows.push(['Bosses (' + g.bossKills + ' \u00d7 ' + S.SCORE.perBoss + ')', g.bossKills * S.SCORE.perBoss]);
+    rows.push(['Level ' + g.difficulty, '\u00d7 ' + S.SCORE.level[g.difficulty]]);
     rows.push(['Score', sc, 'tot']);
     setPause('end', true);
     GameUI.end({ title: 'The king has fallen', won: false, text: 'You held the castle for ' + fmt(t) + '.' + (g.fell ? ' The gate fell at ' + fmt(g.fell / 60) + '.' : ' The gate still stood: they came over the wall.'),
@@ -644,8 +651,8 @@
   };
   function pips(c, x, y, lvl, T) { // upgrade level: a gold badge with the number (level 1 shows nothing)
     if (lvl < 2) return;
-    const r = T * .15; c.fillStyle = '#fbbf24'; c.strokeStyle = '#7a5a10'; c.lineWidth = Math.max(1, T * .035); c.beginPath(); c.arc(x, y, r, 0, 7); c.fill(); c.stroke();
-    c.fillStyle = '#3b2a05'; c.font = '800 ' + Math.round(T * .2) + 'px system-ui,sans-serif'; c.textAlign = 'center'; c.textBaseline = 'middle'; c.fillText(String(lvl), x, y + T * .01);
+    const r = Math.max(8, T * .15); c.fillStyle = '#fbbf24'; c.strokeStyle = '#7a5a10'; c.lineWidth = Math.max(1, T * .035); c.beginPath(); c.arc(x, y, r, 0, 7); c.fill(); c.stroke();
+    c.fillStyle = '#3b2a05'; c.font = '800 ' + Math.max(11, Math.round(T * .2)) + 'px system-ui,sans-serif'; c.textAlign = 'center'; c.textBaseline = 'middle'; c.fillText(String(lvl), x, y + T * .01);
   }
   function drawBuilding(c, th, b, i, t) {
     const sam = th === 'samurai', p = S.BSLOTS[i], x = p.x * T, y = p.y * T, s = T * 1.45;
@@ -1036,7 +1043,7 @@
   }
   function drawFlash(c) {
     if (flashT > 0) {
-      c.font = '700 ' + Math.floor(T * .45) + 'px system-ui,sans-serif'; c.textAlign = 'center'; c.textBaseline = 'middle';
+      c.font = '700 ' + Math.max(11, Math.floor(T * .45)) + 'px system-ui,sans-serif'; c.textAlign = 'center'; c.textBaseline = 'middle';
       const w = Math.max(T * 5, c.measureText(flashTxt).width + T), fy = flashTop ? T * 1.6 : CH - T * 1.2;
       c.fillStyle = 'rgba(0,0,0,.7)'; rr(c, CW / 2 - w / 2, fy, w, T * .8, 8); c.fill(); c.fillStyle = flashTop ? '#fca5a5' : '#fbbf24'; c.fillText(flashTxt, CW / 2, fy + T * .4);
     }
@@ -1122,7 +1129,7 @@
     sound: { test: lv => GameAudio.test('ram', lv) },
     rows: [
       { id: 'name', type: 'text', label: 'Leaderboard name', max: 12, def: 'King', clean: cleanName, get: () => pname, set: v => { pname = cleanName(v); store('castlestorm-name', pname); } },
-      { id: 'diff', type: 'seg', label: 'Difficulty (swarm size)', hint: 'Applies to the next game. Scores are tagged with it.', def: 'normal',
+      { id: 'diff', type: 'seg', label: 'Difficulty (swarm size)', hint: 'Applies to the next game. Points: ' + Object.keys(S.DIFFICULTY).map(k => k + ' \u00d7 ' + S.SCORE.level[k]).join(', ') + '.', def: 'normal',
         options: Object.keys(S.DIFFICULTY).map(k => ({ v: k, l: k })), show: v => Math.round(S.DIFFICULTY[v] * 100) + '%',
         get: () => difficulty, set: v => { difficulty = v; store('castlestorm-difficulty', v); } }
     ],

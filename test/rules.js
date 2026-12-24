@@ -205,6 +205,11 @@ t('replay load says why: other games, version, cut off, messy paste', () => {
 t('score = 10 per second + 5 per kill + 100 per siege tower', () => {
   const g = mk(); run(g, 12); g.kills = 3; assert.equal(Sim.score(g), 120 + 15); g.bossKills = 2; assert.equal(Sim.score(g), 120 + 15 + 200);
 });
+t('the level multiplies the points: hard pays more than normal, easy less; replays and saved games keep their rules', () => {
+  const at = d => { const g = mk({ difficulty: d }); g.tick = 60 * 60; g.kills = 7; g.bossKills = 1; return Sim.score(g); };
+  assert.equal(at('normal'), 735); assert.equal(at('hard'), Math.floor(735 * Sim.SCORE.level.hard)); assert(at('hard') > at('normal') && at('normal') > at('easy'));
+  assert.equal(Sim.CODE, 'SC7'); assert.equal(Sim.VERSION, 'rules 7');
+});
 // ---- raids, powder carriers, climbers, rewards ----
 t('raids: halfway between the bosses, announced ahead, never the same plan twice in a row', () => {
   for (const seed of [5, 6, 7]) {
