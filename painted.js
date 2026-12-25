@@ -23,6 +23,7 @@
   const FIG = { footman: 's_p', archer: 'a_p', king: 'g', grunt: 's_e', raider: 's_e', climber: 's_e', carrier: 'r', bow: 'a_e', runner: 'r', brute: 'k_e' }, BOWS = { archer: 1, bow: 1 }, SPEARS = { brute: 1 };
   const STEEL = ['rgba(255,255,255,.30)', 'rgba(255,255,255,.92)', false], TRAIL = { samurai: [STEEL, STEEL], future: [['rgba(47,208,224,.7)', '#e6fdff', true], ['rgba(255,42,74,.7)', '#ffd9de', true]], painted: [STEEL, STEEL] };
   // height on the map in tiles
+  const COMMON = { grunt: 1, runner: 1, bow: 1 };
   const HGT = { footman: 1.08, archer: 1.06, grunt: 1.08, runner: 1.0, bow: 1.05, raider: 1.08, climber: 1.05, carrier: 1.02, brute: 1.75 };
   // scenery: trees and props outside the walls (x, y = foot point in tiles); the wood (top left) is dense, the rest sparse and away from the road
   const SCENERY = [
@@ -157,13 +158,16 @@
 
     // ---- units first: their screen boxes decide which pieces turn see-through
     const items = [], boxes = [], alive = new Set(['king']);
+    // a big crowd: the common enemies step back (a little smaller, no bright edge, hardly any glow, no health bars), so that the dangerous ones stand out
+    let common = 0; for (const e of g.en) if (COMMON[e.type]) common++;
+    const crowd = Math.max(0, Math.min(1, (common - 25) / 30));
     const onWall = u => { for (const w of S.WALLS) if (u.x >= w.x0 - .02 && u.x <= w.x1 + .02 && u.y >= w.y0 - .02 && u.y <= w.y1 + .02) return true; return false; };
     const unit = (u, friend) => {
       if (u.type === 'siege' || u.type === 'ram') return;
       alive.add(u.id);
       let m = mem.get(u.id);
       if (!m) { m = Object.assign(F.fresh(), { hp: u.hp, cd: u.cd, hit: -9, struck: false }); mem.set(u.id, m); }
-      const D = (friend ? S.FRIEND : S.ENEMY)[u.type], bowman = BOWS[u.type], t = u.tgt;
+      const back = friend || !COMMON[u.type] ? 0 : crowd, D = (friend ? S.FRIEND : S.ENEMY)[u.type], bowman = BOWS[u.type], t = u.tgt;
       if (u.hp < m.hp - .5) m.hit = now;
       if (u.cd > m.cd + .2) m.struck = true;          // a blow landed: from here the cooldown tells how long ago
       m.hp = u.hp; m.cd = u.cd;
@@ -172,7 +176,7 @@
       if (engaged && t && Math.abs(t.x - u.x) > .1) F.face(m, t.x < u.x, now);
       const pose = bowman ? F.bow(m, since, u.cd, engaged, D.cd) : F.melee(m, since, u.cd, engaged, D.cd), strip = FIG[u.type], anim = F.has(look, strip);
       const wall = friend && onWall(u), pc = wall ? pieceAt(u.x, u.y) : null;
-      const lift = wall ? (pc && pc.y1 - pc.key > .3 ? PZ : WH) : 0, h = HGT[u.type] || 1.1, name = u.type === 'raider' || u.type === 'climber' ? 'grunt' : u.type === 'carrier' ? 'runner' : u.type;
+      const lift = wall ? (pc && pc.y1 - pc.key > .3 ? PZ : WH) : 0, h = (HGT[u.type] || 1.1) * (1 - .14 * back), name = u.type === 'raider' || u.type === 'climber' ? 'grunt' : u.type === 'carrier' ? 'runner' : u.type;
       const [w, hh] = fit(name, T * h * 1.1, T * h);
       // on the north and south wall walk: drawn after the gatehouse and the towers beside them; on the side walls just after their piece
       const ns = Math.abs(u.y - S.CASTLE.y0) < .45 || Math.abs(u.y - S.CASTLE.y1) < .45;
@@ -183,9 +187,9 @@
       items.push([key, () => {
         const dir = m.flip ? -1 : 1, push = F.lunge(pose, since) * T * h * dir, flash = .4 * (1 - (now - m.hit) / .1);
         P.shadow(c, x + T * .06 + push * .6, y + T * .2, u.r * T * 1.1, u.r * T * .45, .8);
-        if (L.feet) P.light(c, friend ? L.glowP : L.glowE, x, y + T * .18, u.r * T * 1.5, u.r * T * .6, L.feet);
+        if (L.feet) P.light(c, friend ? L.glowP : L.glowE, x, y + T * .18, u.r * T * 1.5, u.r * T * .6, L.feet * (1 - .85 * back));
         if (anim) {
-          F.draw(c, look, strip, pose, x + push, y + T * .26 - (pose === 'walk2' ? T * .025 : 0), T * h, dpr, { flip: m.flip, flash, rim: friend ? null : L.rimE });
+          F.draw(c, look, strip, pose, x + push, y + T * .26 - (pose === 'walk2' ? T * .025 : 0), T * h, dpr, { flip: m.flip, flash, rim: friend || back > .5 ? null : L.rimE });
           if (!bowman) F.trail(c, x + push, y + T * .26, T * h, m.flip, since, TRAIL[look][friend ? 0 : 1], SPEARS[u.type]);
         } else {
           const sw = Math.max(0, 1 - since / .3), bob = m.moving ? Math.abs(Math.sin(m.way * 9)) * T * .06 : 0;
@@ -193,7 +197,7 @@
           if (!bowman) F.trail(c, x, y + T * .26, T * h, m.flip, since, TRAIL[look][0], false);
         }
         kit(c, u, x + (m.flip ? .18 : -.18) * T, y - T * .16, now, T);
-        if (u.hp < u.max) bar(c, x, y - T * h * .86, Math.max(u.r * 2.2 * T, T * .5), u.hp / u.max, friend ? '#60a5fa' : '#f87171');
+        if (u.hp < u.max && back < .5) bar(c, x, y - T * h * .86, Math.max(u.r * 2.2 * T, T * .5), u.hp / u.max, friend ? '#60a5fa' : '#f87171');
       }]);
     };
     for (const u of g.fr) unit(u, true);

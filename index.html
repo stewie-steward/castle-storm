@@ -59,6 +59,7 @@
   .btn.take { border-color:var(--gold); min-height:58px; }
   #panel .grid .btn { min-height:44px; }
   #panel .grid.one { grid-template-columns:1fr; }
+  #rew { position:absolute; left:8px; bottom:8px; width:auto; min-height:44px; padding:6px 14px; display:none; }
   #rtag { position:absolute; left:0; right:0; top:2px; text-align:center; color:var(--gold); font-weight:700; font-size:12px; letter-spacing:1px; pointer-events:none; display:none; text-shadow:0 0 4px #000; }
 
   /* page chrome of the painted looks (body[data-art]); the menu screens are ui.js and stay as they are */
@@ -131,18 +132,18 @@
         <div class="bar"><i id="kingF" style="background:#2563eb"></i><span id="kingT">King</span></div>
       </div></div>
   </div>
-  <div id="wrap"><canvas id="c"></canvas><div id="btag"></div><div id="rtag">REPLAY</div></div>
+  <div id="wrap"><canvas id="c"></canvas><div id="btag"></div><button id="rew" class="btn act"><b>Reward waiting</b></button><div id="rtag">REPLAY</div></div>
   <div id="panel"></div>
   <div id="rbar"><button id="rPlay">&#10074;&#10074;</button><button class="sp on" data-s="1">1x</button><button class="sp" data-s="2">2x</button><button class="sp" data-s="4">4x</button><span class="tmr" id="rTime"></span><button id="rExit">Exit</button></div>
 </div>
 <script src="ui.js"></script>
 <script src="audio.js"></script>
-<script src="sounds.js"></script>
-<script src="sim.js"></script>
+<script src="sounds.js?8"></script>
+<script src="sim.js?8"></script>
 <script src="paint.js"></script>
 <script src="frames.js"></script>
 <script src="figures.js"></script>
-<script src="painted.js"></script>
+<script src="painted.js?8"></script>
 <script>
 (function () {
   const S = Sim, W = S.W, H = S.H;
@@ -212,7 +213,7 @@
   // ---------- leaderboard ----------
   let board = []; const BOARD_MAX = 20;
   try { const raw = JSON.parse(localStorage.getItem('castlestorm-board') || '[]'); board = Array.isArray(raw) ? raw.filter(r => r && typeof r.score === 'number' && typeof r.id === 'number') : [];
-    for (const q of board) if (q.code && q.code.indexOf(S.CODE + '.') !== 0) { q.code = null; q.old = true; }   /* older rules: the score stays, the replay does not play any more */ } catch (e) { board = []; }
+    for (const q of board) if (q.code && !S.plays(q.code)) { q.code = null; q.old = true; }   /* older rules: the score stays, the replay does not play any more */ } catch (e) { board = []; }
   const trimBoard = () => { if (board.length > BOARD_MAX) board = board.sort((a, b) => b.score - a.score).slice(0, BOARD_MAX); };
   trimBoard();
   let boardWarn = '';          // set when the browser refuses to store the leaderboard (storage full or blocked)
@@ -307,16 +308,31 @@
     if (err === 'gold') { flashMsg('Not enough gold'); play('deny'); }
     if (!err) {
       play({ b: 'build', u: 'upgrade', s: 'sell', g: 'repair', r: 'reward' }[a.a]);
-      if (a.a === 'g') { g.fixed = true; flashMsg('Gate repaired'); }
+      if (a.a === 'g') { g.fixed = true; flashMsg(S.mending(g) ? 'The masons are at work' : 'Gate repaired'); }
       if (a.a === 'b' || a.a === 's') sel = null;
     }
     renderPanel();
   }
   // the gate in trouble and the gold at hand: a sign with the price stands at the gate, one tap repairs it
-  const gateSign = () => { if (!g || rep || g.over || sel === 'gate') return 0; const c = S.gateCost(g); return c && g.gate.hp < g.gate.max * .5 && g.gold >= c ? c : 0; };
+  const gateSign = () => { if (!g || rep || g.over || sel === 'gate' || S.mending(g)) return 0; const c = S.gateCost(g); return c && g.gate.hp < g.gate.max * .5 && g.gold >= c ? c : 0; };
   const SIGN = { x: 6, y: 14.35, w: 3.1, h: 1.25 };
   const onGateSign = (x, y) => !!gateSign() && Math.abs(x - SIGN.x) < Math.max(SIGN.w / 2, 24 / T) && Math.abs(y - SIGN.y) < Math.max(SIGN.h / 2, 22 / T);
+  // powder carriers and brutes carry a mark over their heads, so they do not drown in a crowd
+  const MARK = { carrier: ['#ffb13a', 1.32], brute: ['#ffffff', 1.95] };
+  function drawMarks(c) {
+    for (const e of g.en) {
+      const m = MARK[e.type]; if (!m || e.dead) continue;
+      const x = e.x * T, y = (e.y - (Painted.has(art) ? m[1] : m[1] * .55)) * T, r = Math.max(4.5, T * .17);
+      c.beginPath(); c.moveTo(x - r, y - r * .8); c.lineTo(x + r, y - r * .8); c.lineTo(x, y + r * .9); c.closePath();
+      c.lineJoin = 'round'; c.strokeStyle = 'rgba(10,4,2,.9)'; c.lineWidth = 3; c.stroke(); c.fillStyle = m[0]; c.fill();
+    }
+  }
   function drawSigns(c, t) {
+    drawMarks(c);
+    if (S.mending(g)) {                          // the masons at work: how much of this repair is left
+      const w = 2.2 * T, x = 6 * T - w / 2, y = 13.75 * T, k = 1 - g.mend / S.REPAIR.hp;
+      c.fillStyle = 'rgba(10,8,4,.88)'; rr(c, x - 2, y - 2, w + 4, 10, 4); c.fill(); c.fillStyle = '#ffd166'; c.fillRect(x, y, w * k, 6);
+    }
     const cost = gateSign();
     if (cost) {
       const x = SIGN.x * T, y = SIGN.y * T, w = SIGN.w * T, h = SIGN.h * T, p = .5 + .5 * Math.sin(t * 5);
@@ -354,10 +370,11 @@
   const lab = (type, d) => Object.assign({}, d, (LABELS[art] || {})[type]);
   const many = type => lab(type, S.TOWER[type] || S.BUILD[type]).name.toLowerCase() + 's';
   const pct = v => '+' + Math.round(v * 100) + '%', SIDE = { n: 'behind', w: 'the left', e: 'the right', s: 'the front' };
-  const REWARD_TEXT = { gold: o => '+' + S.rewardGold(o.n) + ' gold', masons: () => 'Gate whole again, +' + S.REWARD.masons.max + ' HP for good', steel: () => pct(S.REWARD.steel.mul) + ' damage and HP for all turrets', drill: () => pct(S.REWARD.drill.mul) + ' damage and HP for all soldiers', guard: () => S.REWARD.guard.n + ' extra footmen now, king +' + S.REWARD.guard.king + ' HP' };
+  const REWARD_TEXT = { gold: o => '+' + S.rewardGold(o.n) + ' gold', masons: () => 'Gate whole again, +' + S.REWARD.masons.max + ' HP for good', steel: () => pct(S.REWARD.steel.mul) + ' damage and HP for all turrets', drill: () => pct(S.REWARD.drill.mul) + ' damage and HP for all soldiers', guard: () => S.REWARD.guard.n + ' extra footmen now, king +' + S.REWARD.guard.king + ' HP',
+    iron: () => 'The gate takes ' + Math.round(S.REWARD.iron.mul * 100) + '% less damage', swift: () => 'Gate repairs take ' + Math.round(S.REWARD.swift.mul * 100) + '% less time', tax: () => '+' + S.REWARD.tax.gold + ' gold/s for good' };
   // the line under the field while nothing is chosen: what matters right now
   function hintText() {
-    if (g.raid) return S.RAIDS[g.raid.kind].name + ' from ' + SIDE[g.raid.side] + '. ' + S.RAIDS[g.raid.kind].info;
+    if (g.raid) return S.RAIDS[g.raid.kind].name + ' from ' + SIDE[g.raid.side] + '. ' + S.RAIDS[g.raid.kind].info + (g.raid.kind === 'powder' ? ' Orange mark: powder carrier.' : g.raid.kind === 'brutes' ? ' White mark: brute.' : '');
     if (S.secs(g) < 100 && Math.floor(S.secs(g) / 14) % 2 === 1) return 'Scouts say: most enemies come to the gate, many others from ' + SIDE[g.flank] + '.';
     return 'Tap a marked place to build: houses in the courtyard, turrets on the wall, big guns in the corners. Tap what you built to upgrade it. Tap the gate to repair it.';
   }
@@ -384,10 +401,11 @@
       panel.appendChild(t);
       const row = document.createElement('div'); row.className = 'row';
       if (c == null) row.appendChild(btn('<b>Gate is in perfect shape</b>', 'poor', () => {}));
-      else row.appendChild(btn('<b>' + (g.gate.hp <= 0 ? 'Rebuild gate' : 'Repair gate (+300)') + '</b><span class="c">' + c + ' gold</span>', gold < c ? 'poor' : '', () => doAct({ a: 'g' }), c));
+      else if (S.mending(g)) row.appendChild(btn('<b>Masons at work</b><span class="c" id="mend"></span>', 'poor', () => {}));
+      else row.appendChild(btn('<b>' + (g.gate.hp <= 0 ? 'Rebuild gate' : 'Repair gate (+' + (g.rules >= 8 ? S.REPAIR.now + S.REPAIR.hp : 300) + ')') + '</b><span class="c">' + c + ' gold</span>', gold < c ? 'poor' : '', () => doAct({ a: 'g' }), c));
       row.appendChild(btn('<b>Close</b>', '', () => { sel = null; renderPanel(); }));
       panel.appendChild(row);
-      const h = document.createElement('div'); h.className = 'hint'; h.textContent = 'Enemies must break the gate before they can enter. The ' + lab('hut', S.BUILD.hut).name.toLowerCase() + ' repairs it slowly.'; panel.appendChild(h);
+      const h = document.createElement('div'); h.className = 'hint'; h.textContent = (g.rules >= 8 ? 'One repair takes ' + Math.round(S.mendSecs(g)) + ' s, and the next costs more for a while.' : 'Enemies must break the gate before they can enter.') + ' The ' + lab('hut', S.BUILD.hut).name.toLowerCase() + ' mends the gate too.'; panel.appendChild(h);
       return;
     }
     const isB = sel < S.NB, big = S.isBig(sel), item = S.itemAt(g, sel);
@@ -421,8 +439,15 @@
   // buttons grey out as gold changes: update in place (never re-render under the finger); re-render only when the structure changes
   function structSig() {
     if (typeof sel === 'number') { const it = S.itemAt(g, sel); if (!it) return sel + ':empty'; return sel + ':' + it.type + ':' + it.id + ':' + (it.lvl || 1); }
-    if (sel === 'gate') return 'gate:' + (S.gateCost(g) == null ? 'full' : g.gate.hp <= 0 ? 'broken' : 'dmg');
+    if (sel === 'gate') return 'gate:' + S.gateCost(g) + S.mending(g) + (S.gateCost(g) == null ? 'full' : g.gate.hp <= 0 ? 'broken' : 'dmg');
     return g.offers.length ? 'offer:' + g.bossKills + ':' + g.offers.length : hintText();
+  }
+  const rewBtn = document.getElementById('rew'); rewBtn.onclick = () => { sel = null; renderPanel(); };
+  let ram = null;
+  function news() {              // a reward that waits behind an open panel; a ram that fell apart at the broken gate
+    const on = !!g && !rep && !g.over && g.offers.length > 0 && sel != null; if (rewBtn.dataset.on !== String(on)) { rewBtn.dataset.on = on; rewBtn.style.display = on ? 'block' : 'none'; }
+    if (ram && ram.spent) { flashMsg('The ram broke the gate. No reward.', 5, true); ram = null; }
+    else if (!g || !g.en.includes(ram)) ram = g ? g.en.find(e => e.type === 'ram') || null : null;
   }
   function panelTick() {
     if (!g || rep) return;
@@ -430,6 +455,7 @@
     if (sig !== panelSig) { renderPanel(); return; }
     for (const b of panel.querySelectorAll('[data-cost]')) b.classList.toggle('poor', g.gold < +b.dataset.cost);
     const pg = panel.querySelector('#pgold'); if (pg) pg.textContent = Math.floor(g.gold) + ' gold';
+    const md = panel.querySelector('#mend'); if (md) md.textContent = hpN(g.mend / S.REPAIR.hp * S.mendSecs(g)) + ' s left';
     const ph = panel.querySelector('#php');
     if (ph) { const it = sel === 'gate' ? g.gate : (typeof sel === 'number' && sel >= S.NB ? g.towers[sel - S.NB] : null); if (it) ph.textContent = hpN(it.hp) + ' / ' + Math.round(it.max) + ' HP'; }
   }
@@ -1112,7 +1138,7 @@
         if (g.over) { sel = null; renderPanel(); showEnd(); }
       }
     }
-    hear(dt); panelTick(); hud(); draw();
+    hear(dt); news(); panelTick(); hud(); draw();
   }
   // test hooks
   window.__game = () => g; window.__draw = draw; window.__step = ms => advance(ms / 1000); window.__sim = S; window.__save = () => saver.now();

@@ -4,7 +4,7 @@
   'use strict';
   const DT = 1 / 60;
   const W = 12, H = 18;
-  const VERSION = 'rules 7', CODE = 'SC7';          // replay codes of this rules version start with CODE
+  const RULES = 8, VERSION = 'rules 8', CODE = 'SC8';          // replay codes of this rules version start with CODE
 
   // ---- map (tile units) ----
   const CASTLE = { x0: 2.5, y0: 5, x1: 9.5, y1: 13 };      // wall centre lines
@@ -122,7 +122,19 @@
     drill:  { name: 'Drill', code: 'd', mul: 0.08 },          // footmen and archers
     guard:  { name: "King's guard", code: 'k', n: 4, king: 50 }, // four footmen on top of the barracks (not replaced), the king 50 HP stronger
   };
-  const RORDER = ['gold', 'masons', 'steel', 'drill', 'guard'];
+  // ---- rules 8 (new games only; a game or code of rules 7 goes on with its own rules, see g.rules) ----
+  // repair: one tap gives `now` HP at once, then the masons add `hp` over `secs`; only one repair at a time. Every repair makes the next one `step` gold dearer
+  // (rebuilding: `broken` gold), and every `calm` seconds the price falls back by one step.
+  const REPAIR = { cost: 50, now: 100, hp: 400, secs: 13, step: 15, rebuild: 150, broken: 20, calm: 25 };
+  // a powder carrier that is cut down next to footmen blows up among them: blast (tiles) and damage to footmen, before the late curve
+  const POWDER = { blast: 1.2, dmg: 20 };
+  const RORDER = ['gold', 'masons', 'steel', 'drill', 'guard'];      // rules 7
+  Object.assign(REWARD, {                                             // more rewards of rules 8
+    iron:  { name: 'Iron bands', code: 'i', mul: 0.12 },              // the gate takes less damage (each one multiplies)
+    swift: { name: 'Swift masons', code: 's', mul: 0.25 },            // a repair takes less time (each one multiplies)
+    tax:   { name: 'Village tax', code: 'v', gold: 1 },               // gold per second for the rest of the run
+  });
+  const RORDER8 = RORDER.concat(['iron', 'swift', 'tax']), rewards = g => v8(g) ? RORDER8 : RORDER;
   const FLANK = 0.7;                        // share of the swarms not at the front that come from this run's flank (west, east or north, by chance)
   const HEAL = { unit: 5, tower: 4, gate: 10, king: 5 };                 // per second per hut, everywhere on the map
   const KING_ATK = { dmg: 10, cd: 0.7, rng: 1.3 };
@@ -155,7 +167,8 @@
       towers: new Array(NT).fill(null),   // { kind:'tower', type, x, y, r, hp, max, cd }
       fr: [], en: [], fx: [], log: [], bossN: 0, bossKills: 0, fell: 0,      // fell = tick at which the gate last broke
       flank: 'wen'[(Math.imul(seed ^ 0x5bd1e995, 0x9e3779b1) >>> 16) % 3],     // from the seed alone, so it is known before the first tick
-      raidN: 0, raid: null, raidLast: '', offers: [], perk: { tow: 0, sold: 0 },
+      raidN: 0, raid: null, raidLast: '', offers: [], perk: { tow: 0, sold: 0, iron: 1, swift: 1, tax: 0 },
+      rules: opts.rules || RULES, mend: 0, worn: 0, wornT: 0,
     };
   }
   const secs = g => g.tick * DT;
@@ -165,7 +178,7 @@
   function sumB(g, type, base, step) { let v = 0; for (const b of g.bld) if (b && b.type === type) v += base + step * (lv(b) - 1); return v; }
   const towMul = g => 1 + sumB(g, 'armory', 0.2, 0.1) + g.perk.tow;          // tower damage and HP
   const soldMul = g => 1 + sumB(g, 'tavern', 0.2, 0.1) + g.perk.sold;         // footman and archer damage and HP
-  const income = g => BASE_INCOME + sumB(g, 'farm', 1.2, 0.5);
+  const income = g => BASE_INCOME + sumB(g, 'farm', 1.2, 0.5) + (g.perk.tax || 0);
   const healMul = b => 1 + 0.25 * (lv(b) - 1);
   const capOf = (ft, lvl) => FRIEND[ft].cap + (lvl - 1);
   const upgCost = (base, lvl) => lvl >= MAXLVL ? null : Math.round(base * UPG_MUL[lvl - 1] / 5) * 5;
@@ -223,12 +236,15 @@
     }
     if (a.a === 'r') {
       const o = g.offers[0]; if (!o) return 'none';
-      const k = RORDER.find(t => REWARD[t].code === a.k); if (!k || o.indexOf(k) < 0) return 'type';
+      const k = rewards(g).find(t => REWARD[t].code === a.k); if (!k || o.indexOf(k) < 0) return 'type';
       g.offers.shift(); const R = REWARD[k], gt = g.gate;
       if (k === 'gold') g.gold += rewardGold(o.n);
       else if (k === 'masons') { gt.max += R.max; gt.hp = gt.max; }
       else if (k === 'steel') g.perk.tow += R.mul;
       else if (k === 'drill') g.perk.sold += R.mul;
+      else if (k === 'iron') g.perk.iron *= 1 - R.mul;
+      else if (k === 'swift') g.perk.swift *= 1 - R.mul;
+      else if (k === 'tax') g.perk.tax += R.gold;
       else {
         g.king.max += R.king; g.king.hp = Math.min(g.king.max, g.king.hp + R.king * 2);
         const F = FRIEND.footman, sm = soldMul(g);
@@ -239,15 +255,33 @@
     if (a.a === 'g') {
       const gt = g.gate, c = gateCost(g);
       if (c == null) return 'full';
+      if (mending(g)) return 'busy';
       if (g.gold < c) return 'gold';
       g.gold -= c; g.spentTotal += c;
+      if (v8(g)) {
+        if (gt.hp <= 0) gt.hp = 400; else { gt.hp = Math.min(gt.max, gt.hp + REPAIR.now); g.mend = gt.hp < gt.max ? REPAIR.hp : 0; }
+        g.worn++; g.wornT = 0; return null;
+      }
       gt.hp = Math.min(gt.max, gt.hp <= 0 ? 400 : gt.hp + 300);
       return null;
     }
     return 'action';
   }
   const rewardGold = n => REWARD.gold.gold + REWARD.gold.grow * n;
-  function gateCost(g) { return g.gate.hp <= 0 ? 150 : g.gate.hp < g.gate.max ? 40 : null; }
+  const v8 = g => g.rules >= 8;
+  const mending = g => v8(g) && g.mend > 0 && g.gate.hp > 0;       // the masons are at work
+  function gateCost(g) {
+    if (!v8(g)) return gateCost7(g);
+    return g.gate.hp <= 0 ? REPAIR.rebuild + REPAIR.broken * g.worn : g.gate.hp < g.gate.max ? REPAIR.cost + REPAIR.step * g.worn : null;
+  }
+  const mendSecs = g => REPAIR.secs * g.perk.swift;
+  function stepMasons(g) {
+    const gt = g.gate;
+    if (gt.hp <= 0) g.mend = 0;
+    else if (g.mend > 0) { const d = Math.min(g.mend, REPAIR.hp / mendSecs(g) * DT); gt.hp = Math.min(gt.max, gt.hp + d); g.mend = gt.hp >= gt.max || g.mend - d < 1e-6 ? 0 : g.mend - d; }
+    if (g.worn > 0 && ++g.wornT >= REPAIR.calm * 60) { g.wornT = 0; g.worn--; }
+  }
+  function gateCost7(g) { return g.gate.hp <= 0 ? 150 : g.gate.hp < g.gate.max ? 40 : null; }
 
   // ---- geometry ----
   const inCastle = (x, y) => x > CASTLE.x0 + WT && x < CASTLE.x1 - WT && y > CASTLE.y0 + WT && y < CASTLE.y1 - WT;
@@ -320,6 +354,7 @@
   function fx(g, k, x0, y0, x1, y1, life, age) { if (g.fx.length < 220) g.fx.push({ k, x0, y0, x1, y1, age: age || 0, life: life || 0.18 }); }
   function hurt(g, t, amount) {
     if (t.hp <= 0) return;
+    if (t.kind === 'gate' && g.perk.iron) amount *= g.perk.iron;
     t.hp -= amount;
     if (t.hp <= 0) {
       t.hp = 0;
@@ -387,7 +422,7 @@
   const escort = (g, k, q) => spawnGroup(g, 'carrier', Math.round((ESCORT.n + ESCORT.grow * Math.min(k, RAID.top)) * raidSize(g)), 4 + q * 4, H + 0.8);
   // three different rewards by chance
   function offer(g) {
-    const l = RORDER.slice(), o = []; while (o.length < 3) o.push(l.splice(Math.floor(g.rng() * l.length), 1)[0]);
+    const l = rewards(g).slice(), o = []; while (o.length < 3) o.push(l.splice(Math.floor(g.rng() * l.length), 1)[0]);
     o.n = g.bossKills; g.offers.push(o);
   }
 
@@ -621,7 +656,7 @@
   // a siege tower rolls up to a wall, docks, and sends a few raiders over it; a ram rolls up to the gate and batters it
   function stepBoss(g, e, T) {
     const D = e.dock, dx = D.x - e.x, dy = D.y - e.y, d = Math.sqrt(dx * dx + dy * dy);
-    if (T.ram && g.gate.hp <= 0 && e.docked) { e.dead = true; e.counted = true; fx(g, 'boom', e.x, e.y, 0, 0, 0.9); return; }   // the spent ram falls apart (it would plug the gate gap)
+    if (T.ram && g.gate.hp <= 0 && e.docked) { e.dead = true; e.counted = true; e.spent = true; fx(g, 'boom', e.x, e.y, 0, 0, 0.9); return; }   // the spent ram falls apart (it would plug the gate gap)
     if (d > 0.06) { e.docked = false; stepMove(g, e, D.x, D.y, T.spd * (inWood(e.x, e.y) ? WOOD_SLOW : 1), true); return; }
     e.docked = true;
     if (T.ram) {
@@ -711,7 +746,7 @@
       if (canHit && T.sap) {                                      // the powder goes off: gate (or king) and the soldiers standing there
         hurt(g, t, T.dmg * (e.dm || 1) * (t.kind === 'king' ? 0.5 : 1));
         for (const f of g.fr) if (f.type === 'footman' && !f.dead && dist(e.x, e.y, f.x, f.y) < T.blast) hurt(g, f, T.blastDmg * (e.dm || 1));
-        e.dead = true; e.counted = true; fx(g, 'boom', e.x, e.y, 0, 0, 0.5);
+        e.dead = true; e.counted = true; e.blown = true; fx(g, 'boom', e.x, e.y, 0, 0, 0.5);
         if (g.over) return;
         continue;
       }
@@ -785,6 +820,11 @@
     for (let i = 0; i < n; i++) { U[i].x = X[i]; U[i].y = Y[i]; }
   }
 
+  function powder(g, e) {
+    let hit = false;
+    for (const f of g.fr) if (f.type === 'footman' && !f.dead && dist(e.x, e.y, f.x, f.y) < POWDER.blast) { hurt(g, f, POWDER.dmg * (e.dm || 1)); hit = true; }
+    if (hit) fx(g, 'boom', e.x, e.y, 0, 0, 0.5);
+  }
   function tick(g) {
     if (g.over) return;
     g.tick++;
@@ -795,6 +835,7 @@
       { const u = lateU(g); g.budget += (0.4 + 0.009 * secs(g)) * (1 + LATE.budget * u * u) * DIFFICULTY[g.difficulty] * DT; }
       if (g.tick % 60 === 0) { if (nextBoss(g) <= 0) spawnBoss(g); if (!g.raid && nextRaid(g) <= RAID.warn) planRaid(g); if (g.raid && nextRaid(g) <= 0) startRaid(g); spawnWave(g); }
     }
+    if (v8(g)) stepMasons(g);
     stepTowers(g);
     stepHuts(g);
     stepFriends(g);
@@ -803,6 +844,7 @@
     for (const f of g.fr) if (f.type !== 'archer') collide(g, f, false);
     for (const e of g.en) collide(g, e, true);
     for (const e of g.en) killReward(g, e);
+    if (v8(g)) for (const e of g.en) if (e.dead && e.type === 'carrier' && !e.blown) powder(g, e);
     if (g.en.some(e => e.dead)) { for (const e of g.en) if (e.dead) fx(g, 'dead', e.x, e.y, 0, 0, 1.2); g.en = g.en.filter(e => !e.dead); }
     if (g.fr.some(f => f.dead)) { for (const f of g.fr) if (f.dead) fx(g, 'deadf', f.x, f.y, 0, 0, 1.2); g.fr = g.fr.filter(f => !f.dead); }
     for (const f of g.fx) f.age += DT;
@@ -812,12 +854,14 @@
   const points = g => Math.floor(secs(g) * SCORE.perSecond) + g.kills * SCORE.perKill + g.bossKills * SCORE.perBoss;   // before the factor of the level
   function score(g) { return Math.floor(points(g) * SCORE.level[g.difficulty] + 1e-6); }
 
-  // ---- replay code: SC7.<seed36>.<name>.<end tick36>.<difficulty>.<moves> ----
+  // ---- replay code: SC8.<seed36>.<name>.<end tick36>.<difficulty>.<moves> ----
   // moves: "<tick36>:<b|s|u|g|r><slot36><code>" joined by "_"
+  const OLD = { SC7: 7 }, codeOf = r => 'SC' + (r || 7);              // codes of these older rules still play, by their own rules
+  const rulesOf = c => c === CODE ? RULES : OLD[c] || 0, plays = code => !!rulesOf(String(code).split('.')[0]);
   function encodeReplay(g, name) {
     const nm = String(name || 'King').replace(/[^A-Za-z0-9]/g, '').slice(0, 12) || 'King';
     const mv = g.log.map(e => e[0].toString(36) + ':' + e[1] + (e[1] === 'g' || e[1] === 'r' ? '' : e[2].toString(36)) + e[3]).join('_');
-    return [CODE, g.seed.toString(36), nm, g.tick.toString(36), g.difficulty, mv].join('.');
+    return [codeOf(g.rules), g.seed.toString(36), nm, g.tick.toString(36), g.difficulty, mv].join('.');
   }
   // ---- shared by the three games (the same text sits in each sim.js): clean up pasted replay text and recognise the code of another game ----
   const GAME_ID = 'storm', SITE = 'https://stewie-steward.github.io/', OTHERS = { settlers: ['Conquering Settlers', 'conquering-settlers/'], storm: ['Castle Storm', 'castle-storm/'], strat: ['Col Strat', 'col-strat/'] };
@@ -847,8 +891,8 @@
     const fr = foreignCode(p); if (fr) return fr;
     const m0 = /^SC(\d+)$/.exec(p[0]);
     if (!m0) return { err: 'This does not look like a replay code (it starts with ' + CODE + '., ' + txt.length + ' characters pasted, it begins "' + txt.slice(0, 12) + '").' };
-    if (p[0] !== CODE) return { err: 'This code was recorded with other rules (' + p[0] + ', this version plays ' + CODE + '). Replays only run in the version they were recorded in.' };
-    if (p.length !== 6) return { err: 'The code is incomplete or has a stray dot: it has ' + p.length + ' parts, it needs 6 (' + CODE + '.seed.name.end.difficulty.moves), ' + txt.length + ' characters pasted. Copy it again with the Copy code button.' };
+    if (!rulesOf(p[0])) return { err: 'This code was recorded with other rules (' + p[0] + ', this version plays ' + CODE + '). Replays only run in the version they were recorded in.' };
+    if (p.length !== 6) return { err: 'The code is incomplete or has a stray dot: it has ' + p.length + ' parts, it needs 6 (' + p[0] + '.seed.name.end.difficulty.moves), ' + txt.length + ' characters pasted. Copy it again with the Copy code button.' };
     const seed = parseInt(p[1], 36), end = parseInt(p[3], 36);
     if (!isFinite(seed) || !isFinite(end)) return { err: 'The seed or the end time in the code is not readable.' };
     if (!DIFFICULTY[p[4]]) return { err: 'Unknown difficulty "' + p[4] + '" in the code.' };
@@ -863,10 +907,10 @@
       else if (m[4] !== 'b') ev.push([t, { a: m[4], s: parseInt(m[5], 36) }]);
       else ev.push([t, { a: 'b', s: parseInt(m[5], 36), k: m[6] }]);
     }
-    return { rp: { seed, end, name: p[2], difficulty: p[4], events: ev } };
+    return { rp: { rules: rulesOf(p[0]), seed, end, name: p[2], difficulty: p[4], events: ev } };
   }
   function decodeReplay(code) { const r = decodeReplayWhy(code); return r.rp || null; }
-  function newReplay(rp) { return { rp, g: newGame({ seed: rp.seed, difficulty: rp.difficulty }), next: 0 }; }
+  function newReplay(rp) { return { rp, g: newGame({ seed: rp.seed, difficulty: rp.difficulty, rules: rp.rules }), next: 0 }; }
   function replayTick(r) {
     const g = r.g, ev = r.rp.events;
     if (g.over || g.tick >= r.rp.end) return false;
@@ -887,11 +931,11 @@
     o.rngState = g.rng.state(); o.en = g.en.map(pack); o.fr = g.fr.map(pack); o.towers = g.towers.map(pack); o.offers = g.offers.map(l => [l.n, l.slice()]); o.gone = gone;
     return JSON.stringify({ v: VERSION, g: o });
   }
-  // the saved game, or null when the text is broken or belongs to other rules
+  // the saved game, or null when the text is broken or belongs to rules this file does not know; a game of rules 7 goes on by rules 7
   function load(txt) {
     try {
-      const w = JSON.parse(txt); if (!w || w.v !== VERSION || !w.g || !(w.g.tick >= 0)) return null;
-      const g = w.g, by = Object.assign({}, g.gone, { g: g.gate, k: g.king });
+      const w = JSON.parse(txt); if (!w || !(w.v === VERSION || w.v === 'rules 7') || !w.g || !(w.g.tick >= 0)) return null;
+      const g = w.g; if (!g.rules) g.rules = 7; const by = Object.assign({}, g.gone, { g: g.gate, k: g.king });
       for (const l of [g.en, g.fr, g.towers]) for (const u of l) if (u) by[u.id] = u;
       for (const l of [g.en, g.fr, g.towers]) for (const u of l) if (u) for (const k of REFS) { const q = u[k + '$']; delete u[k + '$']; if (q !== undefined) u[k] = by[q]; else if (k === 'tgt') u.tgt = null; }
       g.offers = g.offers.map(([n, l]) => { l.n = n; return l; });
@@ -903,6 +947,7 @@
   function hash(g) {
     let h = 0; const add = v => { h = (Math.imul(h, 31) + Math.round(v * 1000)) | 0; };
     add(g.tick); add(g.gold); add(g.kills); add(g.king.hp); add(g.gate.hp); add(g.gate.max); add(g.bossN); add(g.raidN); add(g.offers.length); add(g.perk.tow); add(g.perk.sold);
+    if (v8(g)) { add(g.mend); add(g.worn); }
     for (const e of g.en) { add(e.x); add(e.y); add(e.hp); }
     for (const f of g.fr) { add(f.x); add(f.y); add(f.hp); }
     return h;
@@ -912,6 +957,6 @@
   const rankOf = place => place === 1 ? RANKS[0] : place <= 3 ? RANKS[1] : RANKS[2];
 
   const api = { VERSION, CODE, DT, W, H, CASTLE, WT, GATE, KING_POS, WOOD, TUP, BSLOTS, TSLOTS, NB, NT, NS, BIGORDER, MAXLVL, DMG_TABLE, BOSS, capOf, upgCost, baseCost, itemAt, isBig, healMul, nextBoss, spawnBoss, WALLS, GATEBOX, BUILD, BORDER, TOWER, TORDER, FRIEND, ENEMY, EORDER, HEAL, DIFFICULTY, SCORE, START_GOLD, GATE_HP, KING_HP,
-    newGame, tick, act, apply, gateCost, income, towMul, soldMul, score, points, secs, encodeReplay, decodeReplay, decodeReplayWhy, newReplay, replayTick, hash, rankOf, RANKS, mulberry32, inCastle, waypoint, inWood, POSTS, NWALLPOSTS, towerTarget, TUNE, LADDER, LATE, FRONT, FLANK, RAID, RAIDS, REWARD, RORDER, rewardGold, nextRaid, save, load, hpScale, dmgScale };
+    newGame, tick, act, apply, gateCost, income, towMul, soldMul, score, points, secs, encodeReplay, decodeReplay, decodeReplayWhy, newReplay, replayTick, hash, rankOf, RANKS, mulberry32, inCastle, waypoint, inWood, POSTS, NWALLPOSTS, towerTarget, TUNE, LADDER, LATE, FRONT, FLANK, RAID, RAIDS, REWARD, RORDER, rewardGold, nextRaid, REPAIR, POWDER, RULES, mending, mendSecs, rewards, plays, save, load, hpScale, dmgScale };
   if (typeof module !== 'undefined' && module.exports) module.exports = api; else root.Sim = api;
 })(typeof self !== 'undefined' ? self : this);

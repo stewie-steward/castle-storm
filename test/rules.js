@@ -2,6 +2,7 @@
 const Sim = require('../sim.js');
 const assert = require('assert');
 let n = 0;
+const FROZEN = { hash: -112272167, code: 'SC7.c29nt.Old.bdo.hard.0:bco_3c:uc_u0:b4B_1e0:u4_24o:u4_35c:b5A_3m0:u5_460:u5_4jc:bda_4tc:ud_56o:ud_5nc:b0F_5u0:u0_67c:u0_6rc:bda_6uo:ud_6y0:g_74o:ud_7i0:b2T_7s0:u2_85c:g_8c0:u2_8io:g_8zc:g_92o:bco_960:g_9co:g_9jc:g_9tc:uc_a6o:g_aa0:bda_ago:ud_anc:g_axc:g' };
 function t(name, fn) { fn(); n++; console.log('ok  ' + name); }
 const mk = o => Sim.newGame(Object.assign({ seed: 7, noSpawn: true }, o));
 const run = (g, sec) => { for (let i = 0; i < sec * 60 && !g.over; i++) Sim.tick(g); };
@@ -152,8 +153,8 @@ t('healing hut has no radius: it heals everything everywhere', () => {
   const h = mk(); build(h, 0, 'H'); build(h, 14, 'x'); build(h, 1, 'H'); const t2 = h.towers[8]; t2.hp = 10; run(h, 3); const one = mk(); build(one, 0, 'H'); build(one, 14, 'x'); one.towers[8].hp = 10; run(one, 3);
   assert(t2.hp > one.towers[8].hp + 5, 'two huts heal more');
 });
-t('gate repair and rebuild cost gold', () => {
-  const g = mk(); g.gold = 1000; assert.equal(Sim.act(g, { a: 'g' }), 'full');
+t('rules 7: gate repair and rebuild cost gold', () => {
+  const g = mk({ rules: 7 }); g.gold = 1000; assert.equal(Sim.act(g, { a: 'g' }), 'full');
   g.gate.hp = 100; assert.equal(Sim.act(g, { a: 'g' }), null); assert.equal(g.gate.hp, 400); assert.equal(g.gold, 960);
   g.gate.hp = 0; assert.equal(Sim.act(g, { a: 'g' }), null); assert.equal(g.gate.hp, 400); assert.equal(g.gold, 810);
 });
@@ -180,17 +181,17 @@ t('replay code reproduces the game exactly', () => {
   const plan = [[2, 'b', 12, 'a'], [3, 'b', 13, 'a'], [100, 'b', 4, 'B'], [101, 'b', 5, 'A'], [1500, 'b', 15, 'x'], [1600, 'u', 4], [1700, 'u', 12], [2400, 's', 12], [2401, 'b', 12, 'a'], [3000, 'g'], [3600, 'b', 9, 'a'], [3900, 'b', 11, 'a'], [4300, 'u', 5], [4800, 'b', 2, 'F'], [5200, 'u', 15], [5600, 'b', 3, 'R'], [5700, 'b', 6, 'o'], [5800, 'b', 7, 'o'], [5900, 'b', 1, 'T'], [6000, 'g']];
   let i = 0;
   while (!g.over && g.tick < 60 * 600) { while (i < plan.length && plan[i][0] <= g.tick) { const p = plan[i++]; Sim.act(g, p[1] === 'g' ? { a: 'g' } : p[1] === 's' ? { a: 's', s: p[2] } : p[1] === 'u' ? { a: 'u', s: p[2] } : { a: 'b', s: p[2], k: p[3] }); } Sim.tick(g); }
-  const code = Sim.encodeReplay(g, 'Test Name!'); assert(/^SC7\.[0-9a-z]+\.TestName\./.test(code), code);
+  const code = Sim.encodeReplay(g, 'Test Name!'); assert(/^SC8\.[0-9a-z]+\.TestName\./.test(code), code);
   const r = Sim.newReplay(Sim.decodeReplay(code)); while (Sim.replayTick(r));
   assert(g.bossN >= 1 && g.tick > 60 * 120, 'the replayed game reaches the first siege tower (tick ' + g.tick + ')');
   assert.equal(Sim.hash(r.g), Sim.hash(g)); assert.equal(r.g.tick, g.tick); assert.equal(Sim.score(r.g), Sim.score(g));
 });
 t('bad replay codes are rejected', () => {
-  for (const c of ['', 'x', 'SC7.a.b.c.d', 'SC7.zz.Name.10.nightmare.', 'SC7.1.Na.me.10.normal.', 'SC7.1.Name.10.normal.zz', 'CS2.1.Name.10.normal.', 'SC2.1.Name.10.normal.', 'SC6.1.Name.10.normal.', 'SC7.1.Name.10.normal.0:r1', 'SC7.1.Name.10.normal.0:s', 'SC1.1.Name.10.normal.']) assert.equal(Sim.decodeReplay(c), null, c);
-  assert(Sim.decodeReplay('SC7.1.Name.10.normal.0:b0B_a:g_b:u2_c:rm'));
+  for (const c of ['', 'x', 'SC8.a.b.c.d', 'SC8.zz.Name.10.nightmare.', 'SC8.1.Na.me.10.normal.', 'SC8.1.Name.10.normal.zz', 'CS2.1.Name.10.normal.', 'SC2.1.Name.10.normal.', 'SC6.1.Name.10.normal.', 'SC8.1.Name.10.normal.0:r1', 'SC8.1.Name.10.normal.0:s', 'SC1.1.Name.10.normal.']) assert.equal(Sim.decodeReplay(c), null, c);
+  assert(Sim.decodeReplay('SC8.1.Name.10.normal.0:b0B_a:g_b:u2_c:rm'));
 });
 t('replay load says why: other games, version, cut off, messy paste', () => {
-  const OWN = 'SC7.1.Ann.0.normal.', A = 'SC7.1.Ann.0.normal.', B = 'CS7.1.Ann.0.normal.normal.', C = 'CS1.1.2n.Cy.0.l.normal.';
+  const OWN = 'SC8.1.Ann.0.normal.', A = 'SC8.1.Ann.0.normal.', B = 'CS7.1.Ann.0.normal.normal.', C = 'CS1.1.2n.Cy.0.l.normal.';
   const why = c => Sim.decodeReplayWhy(c);
   for (const [c, name] of [[A, 'Castle Storm'], [B, 'Conquering Settlers'], [C, 'Col Strat'], ['ST2.1.2n.Cy.0.l.normal.', 'Col Strat']]) {
     const r = why(c); if (c === OWN) { assert(r.rp, 'own code readable'); continue; }
@@ -208,7 +209,36 @@ t('score = 10 per second + 5 per kill + 100 per siege tower', () => {
 t('the level multiplies the points: hard pays more than normal, easy less; replays and saved games keep their rules', () => {
   const at = d => { const g = mk({ difficulty: d }); g.tick = 60 * 60; g.kills = 7; g.bossKills = 1; return Sim.score(g); };
   assert.equal(at('normal'), 735); assert.equal(at('hard'), Math.floor(735 * Sim.SCORE.level.hard)); assert(at('hard') > at('normal') && at('normal') > at('easy'));
-  assert.equal(Sim.CODE, 'SC7'); assert.equal(Sim.VERSION, 'rules 7');
+  assert.equal(Sim.CODE, 'SC8'); assert.equal(Sim.VERSION, 'rules 8');
+});
+// ---- rules 8: repairs, powder, rewards ----
+t('a repair gives a little at once and the rest over time, one at a time; each makes the next dearer, and the price falls back', () => {
+  const R = Sim.REPAIR, g = mk(); g.gold = 1000; assert.equal(Sim.act(g, { a: 'g' }), 'full');
+  g.gate.hp = 100; assert.equal(Sim.act(g, { a: 'g' }), null); assert.equal(g.gate.hp, 100 + R.now); assert.equal(g.gold, 1000 - R.cost);
+  assert.equal(Sim.act(g, { a: 'g' }), 'busy'); assert.equal(g.gold, 1000 - R.cost, 'a second tap costs nothing');
+  run(g, R.secs / 2); assert(Math.abs(g.gate.hp - 100 - R.now - R.hp / 2) < 1); run(g, R.secs / 2 + .1); assert(Math.abs(g.gate.hp - 100 - R.now - R.hp) < 1e-6); assert(!Sim.mending(g));
+  assert.equal(Sim.gateCost(g), R.cost + R.step); run(g, R.calm); assert.equal(Sim.gateCost(g), R.cost);
+  g.gate.hp = 0; assert.equal(Sim.gateCost(g), R.rebuild); assert.equal(Sim.act(g, { a: 'g' }), null); assert.equal(g.gate.hp, 400); assert.equal(Sim.gateCost(g), R.cost + R.step);
+  Sim.act(g, { a: 'g' }); g.gate.hp = 0; Sim.tick(g); assert.equal(g.mend, 0, 'a broken gate stops the masons');
+});
+t('a powder carrier cut down among footmen blows up there, one shot far away does not', () => {
+  const P = Sim.POWDER, g = mk(); build(g, 4, 'B'); run(g, 40); const f = g.fr.slice(); assert.equal(f.length, 5);
+  const boom = (x, y) => { for (const q of g.fr) q.hp = q.max; const e = addEnemy(g, 'carrier', x, y); e.hp = 0; e.dead = true; Sim.tick(g); return g.fr.filter(q => q.hp < q.max).length; };
+  assert(boom(f[0].x, f[0].y) >= 1); assert(Math.abs(Math.min(...g.fr.map(q => q.hp)) - (f[0].max - P.dmg)) < 1e-6); assert.equal(boom(1, 17.5), 0);
+});
+t('iron bands, swift masons, village tax: they do what they say, and rules 7 never offers them', () => {
+  const take = (k, n) => { const h = mk(); for (let i = 0; i < (n || 1); i++) { const l = [k]; l.n = 1; h.offers.push(l); assert.equal(Sim.act(h, { a: 'r', k: Sim.REWARD[k].code }), null); } return h; };
+  const a = take('iron'); addEnemy(a, 'carrier', 6, 14.5); run(a, 2); assert(Math.abs(Sim.GATE_HP - a.gate.hp - Sim.ENEMY.carrier.dmg * (1 - Sim.REWARD.iron.mul)) < 1e-6);
+  assert(Math.abs(Sim.mendSecs(take('swift', 2)) - Sim.REPAIR.secs * (1 - Sim.REWARD.swift.mul) ** 2) < 1e-9); assert.equal(Sim.income(take('tax')), Sim.income(mk()) + 1);
+  const old = mk({ rules: 7 }); assert.deepEqual(Sim.rewards(old), Sim.RORDER); const l = ['iron']; l.n = 1; old.offers.push(l); assert.equal(Sim.act(old, { a: 'r', k: 'i' }), 'type');
+  const codes = Object.values(Sim.REWARD).map(q => q.code); assert.equal(new Set(codes).size, codes.length);
+});
+t('a game of rules 7 goes on by rules 7: saved, loaded and as a code', () => {
+  const g = mk({ rules: 7, noSpawn: false }); g.gold = 500; run(g, 30); g.gate.hp = 500; const o = JSON.parse(Sim.save(g)); o.v = 'rules 7'; delete o.g.rules; delete o.g.mend; delete o.g.worn; delete o.g.wornT; o.g.perk = { tow: 0, sold: 0 };
+  const h = Sim.load(JSON.stringify(o)); assert.equal(h.rules, 7); run(g, 60); run(h, 60); assert.equal(Sim.hash(h), Sim.hash(g));
+  const code = Sim.encodeReplay(h, 'A'); assert(/^SC7\./.test(code)); assert.equal(Sim.newReplay(Sim.decodeReplay(code)).g.rules, 7); assert(Sim.plays(code) && Sim.plays('SC8.x') && !Sim.plays('SC6.x'));
+  // a run played with rules 7 before rules 8 came, frozen: end state must never change
+  const r = Sim.newReplay(Sim.decodeReplay(FROZEN.code)); while (Sim.replayTick(r)); assert.equal(Sim.hash(r.g), FROZEN.hash);
 });
 // ---- raids, powder carriers, climbers, rewards ----
 t('raids: halfway between the bosses, announced ahead, never the same plan twice in a row', () => {
@@ -238,7 +268,7 @@ t('a beaten boss gives a choice of three different rewards, exactly one is taken
   const g = mk(); assert.equal(Sim.act(g, { a: 'r', k: 'c' }), 'none');
   const beat = () => { const b = Sim.spawnBoss(g, 'w', 'siege'); b.hp = 1; b.x = 2; b.y = 7; build(g, 14, 'x'); run(g, 4); };
   beat(); assert.equal(g.bossKills, 1); assert.equal(g.offers.length, 1); const o = g.offers[0]; assert.equal(new Set(o).size, 3);
-  const not = Sim.RORDER.find(k => !o.includes(k)); assert.equal(Sim.act(g, { a: 'r', k: Sim.REWARD[not].code }), 'type');
+  const not = Sim.rewards(g).find(k => !o.includes(k)); assert.equal(Sim.act(g, { a: 'r', k: Sim.REWARD[not].code }), 'type');
   assert.equal(Sim.act(g, { a: 'r', k: Sim.REWARD[o[0]].code }), null); assert.equal(g.offers.length, 0); assert.equal(Sim.act(g, { a: 'r', k: Sim.REWARD[o[1]].code }), 'none');
   const take = k => { const h = mk(), l = [k]; l.n = 1; h.offers.push(l); h.gate.hp = 0; const gold = h.gold; build(h, 12, 'a'); assert.equal(Sim.act(h, { a: 'r', k: Sim.REWARD[k].code }), null); Sim.tick(h); return [h, gold]; };
   assert(take('masons')[0].gate.hp === Sim.GATE_HP + 100); assert.equal(take('guard')[0].fr.length, 4); assert(Math.abs(take('steel')[0].towers[6].max - Sim.TOWER.arch.hp * 1.06) < 1e-6); assert(Math.abs(Sim.soldMul(take('drill')[0]) - 1.08) < 1e-9);
