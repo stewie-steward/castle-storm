@@ -66,7 +66,7 @@
   const DIFFICULTY = { easy: 0.75, normal: 1, hard: 1.3 };
   const SCORE = { perSecond: 10, perKill: 5, perBoss: 100, level: { easy: 0.8, normal: 1, hard: 1.3 } };   // level: factor on the sum; it only counts points, no replay depends on it
   const MAXLVL = 9, UPG_MUL = [0.6, 0.9, 1.3, 1.8, 2.4, 3.1, 4.0, 5.0];   // upgrade from level n costs base cost x UPG_MUL[n-1]
-  const DMG_TABLE = [1, 1.2, 1.4, 1.6, 1.8, 2.0, 2.2, 2.4, 2.6];           // towers: +20% damage and HP per level (literal table, no Math.pow in the sim)
+  const DMG_TABLE = [1, 1.2, 1.4, 1.6, 1.8, 2.0, 2.2, 2.4, 2.6];           // towers: +20% damage and HP per level (literal table, no power function in the sim)
   const BUILD = {
     barracks: { name: 'Barracks', code: 'B', tag: 'footmen', cost: 90, info: 'Trains footmen for free that hold the gate.', up: '+1 footman' },
     archery:  { name: 'Archery', code: 'A', tag: 'archers', cost: 110, info: 'Trains archers for free. They man the walls, nearest the gate first.', up: '+1 archer' },
@@ -140,7 +140,7 @@
   const CHASE = 2.4;                                         // footmen only leave their post for enemies this close
 
   function mulberry32(a) { const f = function () { a = (a + 0x6D2B79F5) | 0; let t = Math.imul(a ^ (a >>> 15), 1 | a); t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t; return ((t ^ (t >>> 14)) >>> 0) / 4294967296; }; f.state = () => a; return f; }   // state(): mulberry32(state()) goes on with the same numbers
-  const dist = (ax, ay, bx, by) => Math.sqrt((ax - bx) * (ax - bx) + (ay - by) * (ay - by)); // never Math.hypot (not bit-exact across engines)
+  const dist = (ax, ay, bx, by) => Math.sqrt((ax - bx) * (ax - bx) + (ay - by) * (ay - by)); // square root only: the other distance functions are not bit-exact across engines
 
   function newGame(opts) {
     opts = opts || {};
@@ -899,12 +899,28 @@
       return g;
     } catch (e) { return null; }
   }
-  // order-sensitive fingerprint of the game state, for determinism tests
+  // fingerprint of everything in the state that can change what happens next, for determinism and desync tests.
+  // Left out: the picture's own marks (effects, facing, end screen row, tip) and the move log. Keys are sorted, so a loaded game gives the same number.
+  const NOHASH = { fx: 1, log: 1, row: 1, fixed: 1, fa: 1, rng: 1 };
   function hash(g) {
-    let h = 0; const add = v => { h = (Math.imul(h, 31) + Math.round(v * 1000)) | 0; };
-    add(g.tick); add(g.gold); add(g.kills); add(g.king.hp); add(g.gate.hp); add(g.gate.max); add(g.bossN); add(g.raidN); add(g.offers.length); add(g.perk.tow); add(g.perk.sold);
-    for (const e of g.en) { add(e.x); add(e.y); add(e.hp); }
-    for (const f of g.fr) { add(f.x); add(f.y); add(f.hp); }
+    let h = 0;
+    const num = v => { h = (Math.imul(h, 31) + (v | 0)) | 0; h = (Math.imul(h, 31) + Math.round((v % 1) * 1e9)) | 0; };
+    const str = s => { for (let i = 0; i < s.length; i++) num(s.charCodeAt(i)); };
+    const walk = (v, key) => {
+      if (v == null || typeof v === 'function' || (typeof v === 'number' && !isFinite(v))) return;
+      str(key);
+      if (typeof v === 'number') num(v);
+      else if (typeof v === 'boolean') num(v ? 1 : 0);
+      else if (typeof v === 'string') str(v);
+      else if (Array.isArray(v)) { num(v.length); if (v.n != null) num(v.n); for (let i = 0; i < v.length; i++) walk(v[i], String(i)); }
+      else for (const k of Object.keys(v).sort()) {
+        if (NOHASH[k]) continue;
+        const u = v[k];
+        if ((k === 'tgt' || k === 'avoid') && u) { str(k); walk(u.id, 'id'); walk(u.kind, 'kind'); walk(u.x, 'x'); walk(u.y, 'y'); walk(u.hp, 'hp'); }   // a reference: which one it is
+        else walk(u, k);
+      }
+    };
+    walk(g, 'g'); num(g.rng.state());
     return h;
   }
 
