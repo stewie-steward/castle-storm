@@ -76,7 +76,7 @@ Enemy HP grows by 1/400 per second survived. The swarm budget is (0.4 + 0.009 pe
 ## Settings
 - **Game**: leaderboard **name** (letters and digits) and **difficulty** (Easy / Normal / Hard = swarm budget x0.75 / x1 / x1.3, applies to the next game).
 - **Replay**: paste a replay code, check it and watch the game.
-- **Video**: **Theme** Future samurai (default), Samurai, English castle, 3D medieval, 3D samurai, Retro or Retro samurai (flat drawings). The three painted styles each have their own painted castle, buildings, soldiers, weather and page colours; in Samurai and Future samurai the build panel uses matching names (for example Dojo, Shrine, Gun turret and Cannon, or Railgun and Plasma mortar) for the same buildings with the same rules. **Scenery** (Game tab) picks Medieval (stone walls, English castle) or Samurai (wooden walls, Japanese castle) for the 3D and Retro styles. Remembered on the device.
+- **Video**: **Theme** Future samurai (default), Samurai, English castle, 3D medieval, 3D samurai, Retro or Retro samurai (flat drawings). The three painted styles each have their own painted castle, buildings, soldiers, weather and page colours; in Samurai and Future samurai the build panel uses matching names (for example Dojo, Shrine, Gun turret and Cannon, or Railgun and Plasma mortar) for the same buildings with the same rules. Remembered on the device.
 The menu, the leaderboard and the end screen pause the game, and so does a hidden tab.
 
 ## Main menu
@@ -94,3 +94,4 @@ Plain files, no build step: serve the folder (`python3 -m http.server`) and open
 - `node test/balance.js`: bot games per strategy and difficulty (`SEEDS=6 DIFF=normal node test/balance.js`).
 - `node test/endgame.js`: a bot with a fully maxed castle (everything level 9 from the first tick) must be overrun by 30:00; slow (minutes per game).
 - `node test/curve.js`: redraws `docs/enemy-curve.svg`.
+- `?demo`: asset sheet (every unit, building, effect and picture, per theme). `?demo=scene&theme=<id>`: one still scene, the same on every load (theme ids: `future`, `samurai`, `painted`, `models`, `models-samurai`, `classic`, `classic-samurai`). Both save nothing.

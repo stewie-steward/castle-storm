@@ -46,6 +46,9 @@
     if (!loaded.has(look)) { loaded.add(look); P.load('assets/', SPRITES.concat(PROPS).map(n => look + '/' + n)); F.load('assets/', look); }
   }
   const ready = l => { load(l); return !!(img('ground') && img('grunt') && img('barracks') && img('gate')); };
+  const NAMES = SPRITES.concat(PROPS);      // every picture of a look (the asset sheet lists the same)
+  const loadedAll = l => { load(l); return NAMES.every(n => P.get(l + '/' + n)) && Object.keys((root.FRAMES || {})[l] || {}).every(k => F.has(l, k)); };
+  const reset = () => { last = 0; lastGame = null; };
 
   // ---- the wall pieces: screen rects in tiles (x0, y0, x1, y1), sort key = their front line on the ground
   function buildPieces(S) {
@@ -422,5 +425,5 @@
     }
     c.restore();
   }
-  root.Painted = { kit, LOOKS, has, load, ready, draw };
+  root.Painted = { kit, LOOKS, NAMES, SCENERY, has, load, ready, loaded: loadedAll, reset, draw };
 })(window);

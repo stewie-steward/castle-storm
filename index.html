@@ -59,6 +59,7 @@
   .btn.take { border-color:var(--gold); min-height:58px; }
   #panel .grid .btn { min-height:44px; }
   #panel .grid.one { grid-template-columns:1fr; }
+  #wrap.rep #btag { top:18px; }
   #rtag { position:absolute; left:0; right:0; top:2px; text-align:center; color:var(--gold); font-weight:700; font-size:12px; letter-spacing:1px; pointer-events:none; display:none; text-shadow:0 0 4px #000; }
 
   /* page chrome of the painted looks (body[data-art]); the menu screens are ui.js and stay as they are */
@@ -150,14 +151,16 @@
   const cv = document.getElementById('c'), ctx = cv.getContext('2d');
   const panel = document.getElementById('panel');
   let T = 30, CW = 0, CH = 0, dpr = 1;
-  const store = (k, v) => { try { if (v === undefined) return localStorage.getItem(k); localStorage.setItem(k, v); } catch (e) { return null; } };
+  // ?demo = asset sheet, ?demo=scene = one frozen moment (demo.js, &theme=<id>); in both nothing is written
+  const QUERY = new URLSearchParams(location.search), DEMO = QUERY.has('demo') ? QUERY.get('demo') : null;
+  const store = (k, v) => { try { if (v === undefined) return localStorage.getItem(k); if (DEMO === null) { if (v === null) localStorage.removeItem(k); else localStorage.setItem(k, v); } } catch (e) { return null; } };
   // one-time move of the saved settings and leaderboard from the old name (stormcastle-) to castlestorm-
-  try { const OLD = 'stormcastle-', NEW = 'castlestorm-', beta = false;
+  if (DEMO === null) try { const OLD = 'stormcastle-', NEW = 'castlestorm-', beta = false;
     for (const k of Object.keys(localStorage)) { if (k.indexOf(OLD) !== 0 || (k.indexOf(OLD + 'beta-') === 0) !== beta) continue;
       const nk = NEW + k.slice(OLD.length); if (localStorage.getItem(nk) === null) localStorage.setItem(nk, localStorage.getItem(k)); localStorage.removeItem(k); } } catch (e) {}
 
   // games played on the former sprites page join the one leaderboard (same rules, same scores)
-  try {
+  if (DEMO === null) try {
     for (const k of ['castlestorm-beta-board', 'stormcastle-beta-board']) {
       const old = localStorage.getItem(k); if (!old) continue;
       const all = JSON.parse(localStorage.getItem('castlestorm-board') || '[]').concat(JSON.parse(old)).sort((a, b) => b.score - a.score).slice(0, 20);
@@ -166,11 +169,20 @@
   } catch (e) {}
   // Theme (render only): the painted looks (painted = European medieval, default; samurai; future samurai, see painted.js), models (rendered 3D sprites), classic (vector drawings). `theme` (medieval / samurai) is the scenery of the last two.
   const ARTS = { future: 'Future samurai', samurai: 'Samurai', painted: 'English castle', models: '3D medieval', 'models-samurai': '3D samurai', classic: 'Retro', 'classic-samurai': 'Retro samurai' };
-  let art = ARTS[store('castlestorm-art')] ? store('castlestorm-art') : 'future';
+  // the theme id is kept in castlestorm-theme; versions before kept the look in castlestorm-art and the scenery (medieval / samurai) in castlestorm-theme
+  const savedTheme = (() => {
+    const old = store('castlestorm-art'); let v = store('castlestorm-theme');
+    if (old) { v = old + (v === 'samurai' && ARTS[old + '-samurai'] ? '-samurai' : ''); store('castlestorm-theme', v); store('castlestorm-art', null); }
+    return v;
+  })();
+  const asked = DEMO === null ? savedTheme : QUERY.get('theme') || savedTheme;
+  let themeId = ARTS[asked] ? asked : 'future';
+  let art = themeId.replace('-samurai', '');
   document.body.dataset.art = art;
 
   // ---------- layout ----------
   function resize() {
+    if (DEMO !== null && DEMO !== 'scene') return;         // the asset sheet sizes the field itself
     const wrap = document.getElementById('wrap').getBoundingClientRect();
     const nt = Math.max(8, Math.floor(Math.min(wrap.width / W, wrap.height / H)));
     dpr = GameUI.dpr();
@@ -196,8 +208,7 @@
   document.addEventListener('dblclick', ev => ev.preventDefault());
 
   // ---------- settings (the menu, settings and leaderboard screens live in ui.js) ----------
-  const THEMES = { medieval: 'Medieval', samurai: 'Samurai' };
-  let theme = THEMES[store('castlestorm-theme')] ? store('castlestorm-theme') : 'medieval';
+  let theme = themeId.endsWith('-samurai') ? 'samurai' : 'medieval';
   let difficulty = S.DIFFICULTY[store('castlestorm-difficulty')] ? store('castlestorm-difficulty') : 'normal';
   const cleanName = v => (String(v || '').replace(/[^A-Za-z0-9]/g, '').slice(0, 12)) || 'King';
   let pname = cleanName(store('castlestorm-name'));
@@ -207,7 +218,7 @@
   let paused = true;
   const setPause = (k, v) => { pauseBy[k] = v; paused = pauseBy.end || pauseBy.menu || pauseBy.hidden; };
   document.addEventListener('visibilitychange', () => setPause('hidden', document.hidden));
-  document.getElementById('gear').onclick = () => { if (rep) return; GameUI.open('main'); };
+  document.getElementById('gear').onclick = () => { if (rep || DEMO !== null) return; GameUI.open('main'); };
 
   // ---------- leaderboard ----------
   let board = []; const BOARD_MAX = 20;
@@ -253,7 +264,7 @@
   let g, rep = null, liveG = null, acc = 0, sel = null, last = 0;
   function start() { g = S.newGame({ difficulty }); acc = 0; sel = null; resetStorm(); GameUI.endClose(); setPause('end', false); renderPanel(); }
   // the running game is kept: its whole state is written every few seconds and when the page goes away
-  const saver = GameUI.autosave('castlestorm-save', () => { const q = rep ? liveG : g; return q && !q.over && q.tick > 0 ? S.save(q) : null; });
+  const saver = DEMO !== null ? null : GameUI.autosave('castlestorm-save', () => { const q = rep ? liveG : g; return q && !q.over && q.tick > 0 ? S.save(q) : null; });
   const rbar = document.getElementById('rbar'), rPlay = document.getElementById('rPlay'), rTime = document.getElementById('rTime');
   function startReplay(code) {
     const rp = S.decodeReplay(code); if (!rp) return;
@@ -264,12 +275,12 @@
     pauseBy.menu = pauseBy.end = false; setPause('hidden', document.hidden);
     panel.style.display = 'none'; rbar.style.display = 'grid'; document.getElementById('rtag').style.display = 'block';
     for (const b of rbar.querySelectorAll('.sp')) b.classList.toggle('on', b.dataset.s === '1');
-    updReplayUi();
+    document.getElementById('wrap').classList.add('rep'); updReplayUi();
   }
   function exitReplay() {
     if (!rep) return;
     g = liveG; liveG = null; rep = null; acc = 0; resetStorm();
-    panel.style.display = ''; rbar.style.display = 'none'; document.getElementById('rtag').style.display = 'none';
+    panel.style.display = ''; rbar.style.display = 'none'; document.getElementById('rtag').style.display = 'none'; document.getElementById('wrap').classList.remove('rep');
     renderPanel();
     if (g && g.over) showEnd(); else if (g) GameUI.open('main');
   }
@@ -281,19 +292,19 @@
   // ---------- input / panel ----------
   // the painted looks draw towers, buildings and the gate standing up from their place: taps are matched to the middle of the picture
   const LIFT = { small: .62, big: .92, bld: .25, gate: .75 }, NOLIFT = { small: 0, big: 0, bld: 0, gate: 0 };
-    function slotAt(x, y) {
+  // the place under the finger: the nearest one in reach, and every place reaches at least 22 px around its middle (44 px to tap)
+  function slotAt(x, y) {
     let best = null, bd = 1e9;
-    const L = Painted.has(art) ? LIFT : NOLIFT;
-    for (let i = 0; i < S.NT; i++) { const p = S.TSLOTS[i], big = i >= S.NS, py = p.y - (big ? L.big : L.small), d = Math.sqrt((p.x - x) * (p.x - x) + (py - y) * (py - y)), lim = big ? (L.big ? 0.95 : 0.85) : (L.small ? 0.75 : 0.7); if (d < lim && d < bd) { bd = d; best = S.NB + i; } }
+    const L = Painted.has(art) ? LIFT : NOLIFT, min = 22 / T;
+    const near = (p, up, lim, s) => { const py = p.y - up, d = Math.sqrt((p.x - x) * (p.x - x) + (py - y) * (py - y)); if (d < Math.max(lim, min) && d < bd) { bd = d; best = s; } };
+    for (let i = 0; i < S.NT; i++) { const big = i >= S.NS; near(S.TSLOTS[i], big ? L.big : L.small, big ? (L.big ? 0.95 : 0.85) : (L.small ? 0.75 : 0.7), S.NB + i); }
+    for (let i = 0; i < S.NB; i++) near(S.BSLOTS[i], L.bld, 0.85, i);
     if (best != null) return best;
-    for (let i = 0; i < S.NB; i++) { const p = S.BSLOTS[i], py = p.y - L.bld, d = Math.sqrt((p.x - x) * (p.x - x) + (py - y) * (py - y)); if (d < 0.85 && d < bd) { bd = d; best = i; } }
-    if (best != null) return best;
-    if (Math.sqrt((x - 6) * (x - 6) + (y - 13.2 + L.gate) * (y - 13.2 + L.gate)) < 1.1) return 'gate';
-    return null;
+    return Math.sqrt((x - 6) * (x - 6) + (y - 13.2 + L.gate) * (y - 13.2 + L.gate)) < Math.max(1.1, min) ? 'gate' : null;
   }
   cv.addEventListener('pointerdown', ev => {
     ev.preventDefault();
-    if (!g || rep) return;
+    if (!g || rep || DEMO !== null) return;
     const r = cv.getBoundingClientRect();
     if (onGateSign((ev.clientX - r.left) / T, (ev.clientY - r.top) / T)) { doAct({ a: 'g' }); return; }
     const s = slotAt((ev.clientX - r.left) / T, (ev.clientY - r.top) / T);
@@ -964,7 +975,7 @@
   }
 
   // ---- storm: rain and lightning while a boss is on the field (cosmetic, derived from the game state) ----
-  let stormAmt = 0, stormT = 0, nextBolt = 0, boltT = -9, bolt = null, seenBoss = 0;
+  let forceStorm = false, stormAmt = 0, stormT = 0, nextBolt = 0, boltT = -9, bolt = null, seenBoss = 0;
   function resetStorm() { stormAmt = 0; stormT = 0; nextBolt = 0; boltT = -9; bolt = null; seenBoss = g ? g.bossN : 0; }
   function strike(t) {
     const pts = []; let x = CW * (.15 + Math.random() * .7), y = 0;
@@ -973,7 +984,7 @@
   }
   function drawStorm(c, t) {
     const dt = Math.min(.25, Math.max(0, t - stormT)); stormT = t;
-    const alive = g.en.some(e => S.ENEMY[e.type].boss);
+    const alive = forceStorm || g.en.some(e => S.ENEMY[e.type].boss);
     if (g.bossN > seenBoss) { seenBoss = g.bossN; flashMsg(g.lastBoss === 'ram' ? 'Storm! A battering ram is coming' : 'Storm! A siege tower is coming', 3.2, true); play('boss'); strike(t); }
     stormAmt += ((alive ? 1 : 0) - stormAmt) * Math.min(1, dt * (alive ? 1.2 : .5));
     if (stormAmt < .02) return;
@@ -993,9 +1004,9 @@
   }
 
   function setArt(v) {
-    v = ARTS[v] ? v : 'future';
+    v = ARTS[v] ? v : 'future'; themeId = v;
     art = v.replace('-samurai', ''); theme = v.endsWith('-samurai') ? 'samurai' : 'medieval';   // 3D and Retro come in two sceneries
-    store('castlestorm-art', art); store('castlestorm-theme', theme); document.body.dataset.art = art; renderPanel();
+    store('castlestorm-theme', v); document.body.dataset.art = art; renderPanel();
     if (art === 'models') { loadWorld(); loadSprites(); }
     if (Painted.has(art)) Painted.load(art);
     staticKey = ''; draw();
@@ -1117,6 +1128,24 @@
   // test hooks
   window.__game = () => g; window.__draw = draw; window.__step = ms => advance(ms / 1000); window.__sim = S; window.__save = () => saver.now();
   window.__act = a => { const e = S.act(g, a); renderPanel(); return e; };
+
+  // ---------- asset sheet and demo scene (demo.js) ----------
+  if (DEMO !== null) {
+    const s = document.createElement('script'); s.src = 'demo.js';
+    s.onload = () => Demo.run({
+      demo: DEMO, ARTS, theme: () => themeId, setTheme: setArt, art: () => art, label: (type, d) => lab(type, d),
+      // is every picture of the chosen theme there?
+      ready: () => Painted.has(art) ? Painted.loaded(art) : art !== 'models' || !!(WORLD.js && SPR.ready && Object.values(WORLD.img).concat(Object.values(SPR.img)).every(im => im.complete)),
+      // the game's own drawing on a staged state; `tile` = null keeps the size from the page layout
+      show: (state, opt) => { g = state; sel = opt && opt.sel != null ? opt.sel : null; forceStorm = !!(opt && opt.storm); renderPanel(); hud(); draw(); },
+      fresh: () => { resetStorm(); Painted.reset(); flashT = 0; staticKey = ''; },
+      size: () => { const t = Math.max(8, Math.floor(Math.min((Math.min(innerWidth, 520) - 16) / W, (innerHeight - 200) / H))); return innerHeight <= 540 ? Math.max(8, Math.floor((innerHeight - 10) / H)) : t; },
+      setSize: t => { dpr = GameUI.dpr(); T = t; CW = T * W; CH = T * H; cv.width = CW * dpr; cv.height = CH * dpr; cv.style.width = CW + 'px'; cv.style.height = CH + 'px'; staticKey = ''; return { cv, T }; },
+      redraw: () => { hud(); draw(); }
+    });
+    document.body.appendChild(s);
+    return;
+  }
 
   // ---------- start ----------
   g = S.load(saver.read()) || S.newGame({ difficulty });
