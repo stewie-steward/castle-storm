@@ -1152,6 +1152,7 @@
   if (S.DIFFICULTY[g.difficulty] === undefined) g = S.newGame({ difficulty });
   resetStorm(); renderPanel();
   GameUI.init({
+    assetSheet: true,
     title: 'Castle Storm', version: S.VERSION + ' \u00b7 castle storm', keyPrefix: 'castlestorm-',
     replayHint: 'Paste a replay code (' + S.CODE + '.\u2026)',
     restartHint: 'Reloads the app. The running game is kept.', quitKeepsGame: true, onQuit: () => saver.now(), beforeWipe: () => saver.stop(), calm: true,
