@@ -97,3 +97,13 @@ Plain files, no build step: serve the folder (`python3 -m http.server`) and open
 - `node test/endgame.js`: a bot with a fully maxed castle (everything level 9 from the first tick) must be overrun by 30:00; slow (minutes per game).
 - `node test/curve.js`: redraws `docs/enemy-curve.svg`.
 - `?demo`: asset sheet (every unit, building, effect and picture, per theme). `?demo=scene&theme=<id>`: one still scene, the same on every load (theme ids: `future`, `samurai`, `painted`, `models`, `models-samurai`, `classic`, `classic-samurai`). Both save nothing.
+
+## Development
+
+This repository is a mirror: the game is developed elsewhere and published here as full source, so changes made directly here are not kept.
+
+No build step: serve the folder and open it (`python3 -m http.server`). Tests run with Node:
+
+```sh
+node test/rules.js
+```
