@@ -120,6 +120,15 @@
     #topbar { height:env(safe-area-inset-top); }
     #wrap { grid-column:1; grid-row:1 / 4; } #hud { grid-column:2; grid-row:1; } #panel, #rbar { grid-column:2; grid-row:3; height:auto; min-height:136px; }
   }
+  /* multiplayer */
+  #mpnote { position:absolute; left:50%; bottom:58px; transform:translateX(-50%); z-index:5; background:rgba(2,12,16,.9); border:1px solid rgba(47,208,224,.5); color:#e6fffd; padding:6px 12px; font-size:13px; font-weight:600; border-radius:8px; width:max-content; max-width:92%; text-align:center; display:none; pointer-events:none; }
+  #mpov { position:fixed; inset:0; z-index:40; display:none; align-items:center; justify-content:center; flex-direction:column; gap:12px; padding:0 16px; background:rgba(2,12,16,.82); color:#e6fffd; text-align:center; overflow:auto; }
+  #mpov h1 { margin:0; font-size:28px; }
+  #mpov p { margin:0; color:#b7d8dc; max-width:320px; }
+  #mpov .row { display:flex; justify-content:space-between; gap:20px; width:min(320px,90vw); padding:1px 0; font-size:14px; font-variant-numeric:tabular-nums; }
+  #mpov .row span:last-child { text-align:right; font-weight:700; }
+  #mpov button { min-height:44px; min-width:180px; background:#0d3c47; color:#e6fffd; border:2px solid #5ff3ff; border-radius:12px; padding:8px 24px; font:inherit; font-weight:700; cursor:pointer; }
+  #care { position:absolute; right:8px; bottom:8px; width:auto; min-height:44px; max-width:70%; padding:6px 14px; display:none; }
 </style>
 </head>
 <body>
@@ -133,18 +142,19 @@
         <div class="bar"><i id="kingF" style="background:#2563eb"></i><span id="kingT">King</span></div>
       </div></div>
   </div>
-  <div id="wrap"><canvas id="c"></canvas><div id="btag"></div><button id="rew" class="btn act"><b>Reward waiting</b></button><div id="rtag">REPLAY</div></div>
+  <div id="wrap"><canvas id="c"></canvas><div id="btag"></div><button id="rew" class="btn act"><b>Reward waiting</b></button><div id="rtag">REPLAY</div><button id="care" class="btn act"></button><div id="mpnote"></div></div>
   <div id="panel"></div>
+  <div id="mpov"><h1 id="mpT"></h1><p id="mpP"></p><div id="mpS"></div><button id="mpB1"></button><button id="mpB2"></button></div>
   <div id="rbar"><button id="rPlay">&#10074;&#10074;</button><button class="sp on" data-s="1">1x</button><button class="sp" data-s="2">2x</button><button class="sp" data-s="4">4x</button><span class="tmr" id="rTime"></span><button id="rExit">Exit</button></div>
 </div>
 <script src="ui.js"></script>
 <script src="audio.js"></script>
 <script src="sounds.js?8"></script>
-<script src="sim.js?8"></script>
+<script src="sim.js?9"></script>
 <script src="paint.js"></script>
 <script src="frames.js"></script>
 <script src="figures.js"></script>
-<script src="painted.js?8"></script>
+<script src="painted.js?9"></script>
 <script>
 (function () {
   const S = Sim, W = S.W, H = S.H;
@@ -152,6 +162,8 @@
   const cv = document.getElementById('c'), ctx = cv.getContext('2d');
   const panel = document.getElementById('panel');
   let T = 30, CW = 0, CH = 0, dpr = 1;
+  const MPID = (function () { try { return new URLSearchParams(location.search).get('mp'); } catch (e) { return null; } })();
+  let MPC = null;   // the multiplayer match (null in single player)
   // ?demo = asset sheet, ?demo=scene = one frozen moment (demo.js, &theme=<id>); in both nothing is written
   const QUERY = new URLSearchParams(location.search), DEMO = QUERY.has('demo') ? QUERY.get('demo') : null;
   const store = (k, v) => { try { if (v === undefined) return localStorage.getItem(k); if (DEMO === null) { if (v === null) localStorage.removeItem(k); else localStorage.setItem(k, v); } } catch (e) { return null; } };
@@ -216,10 +228,10 @@
 
   // pause: the menu and the end screen pause the game; so does a hidden tab
   const pauseBy = { end: false, menu: true, hidden: false };
-  let paused = true;
-  const setPause = (k, v) => { pauseBy[k] = v; paused = pauseBy.end || pauseBy.menu || pauseBy.hidden; };
+  let paused = !MPID;     // a match never pauses
+  const setPause = (k, v) => { pauseBy[k] = v; paused = !MPID && (pauseBy.end || pauseBy.menu || pauseBy.hidden); };
   document.addEventListener('visibilitychange', () => setPause('hidden', document.hidden));
-  document.getElementById('gear').onclick = () => { if (rep || DEMO !== null) return; GameUI.open('main'); };
+  document.getElementById('gear').onclick = () => { if (MPID) { mpMenu(); return; } if (rep || DEMO !== null) return; GameUI.open('main'); };
 
   // ---------- leaderboard ----------
   let board = []; const BOARD_MAX = 20;
@@ -265,7 +277,7 @@
   let g, rep = null, liveG = null, acc = 0, sel = null, last = 0;
   function start() { g = S.newGame({ difficulty }); acc = 0; sel = null; resetStorm(); GameUI.endClose(); setPause('end', false); renderPanel(); }
   // the running game is kept: its whole state is written every few seconds and when the page goes away
-  const saver = DEMO !== null ? null : GameUI.autosave('castlestorm-save', () => { const q = rep ? liveG : g; return q && !q.over && q.tick > 0 ? S.save(q) : null; });
+  const saver = MPID || DEMO !== null ? null : GameUI.autosave('castlestorm-save', () => { const q = rep ? liveG : g; return q && !q.over && q.tick > 0 ? S.save(q) : null; });
   const rbar = document.getElementById('rbar'), rPlay = document.getElementById('rPlay'), rTime = document.getElementById('rTime');
   function startReplay(code) {
     const rp = S.decodeReplay(code); if (!rp) return;
@@ -299,7 +311,7 @@
     const L = Painted.has(art) ? LIFT : NOLIFT, min = 22 / T;
     const near = (p, up, lim, s) => { const py = p.y - up, d = Math.sqrt((p.x - x) * (p.x - x) + (py - y) * (py - y)); if (d < Math.max(lim, min) && d < bd) { bd = d; best = s; } };
     for (let i = 0; i < S.NT; i++) { const big = i >= S.NS; near(S.TSLOTS[i], big ? L.big : L.small, big ? (L.big ? 0.95 : 0.85) : (L.small ? 0.75 : 0.7), S.NB + i); }
-    for (let i = 0; i < S.NB; i++) near(S.BSLOTS[i], L.bld, 0.85, i);
+    for (let i = 0; i < g.bld.length; i++) near(S.bldPos(g, i), L.bld, 0.85, S.bldSlot(i));
     if (best != null) return best;
     return Math.sqrt((x - 6) * (x - 6) + (y - 13.2 + L.gate) * (y - 13.2 + L.gate)) < Math.max(1.1, min) ? 'gate' : null;
   }
@@ -315,6 +327,7 @@
   window.addEventListener('keydown', ev => { if (ev.key === 'Escape') { sel = null; renderPanel(); } });
   function doAct(a) {
     if (!g || g.over || paused || rep) return;
+    if (MPID) { mpSend(a); return; }
     const err = S.act(g, a);
     if (err === 'gold') { flashMsg('Not enough gold'); play('deny'); }
     if (!err) {
@@ -386,6 +399,7 @@
   // the line under the field while nothing is chosen: what matters right now
   function hintText() {
     if (g.raid) return S.RAIDS[g.raid.kind].name + ' from ' + SIDE[g.raid.side] + '. ' + S.RAIDS[g.raid.kind].info + (g.raid.kind === 'powder' ? ' Orange mark: powder carrier.' : g.raid.kind === 'brutes' ? ' White mark: brute.' : '');
+    if (MPC && S.secs(g) < 100 && MPC.st && MPC.st.you >= 0 && Math.floor(S.secs(g) / 14) % 2 === 0) return 'You build on the ' + (MPC.st.you ? 'right' : 'left') + ' half, ' + MPC.name(1 - MPC.st.you) + ' on the ' + (MPC.st.you ? 'left' : 'right') + '. The gold is shared, so is the gate.';
     if (S.secs(g) < 100 && Math.floor(S.secs(g) / 14) % 2 === 1) return 'Scouts say: most enemies come to the gate, many others from ' + SIDE[g.flank] + '.';
     return 'Tap a marked place to build: houses in the courtyard, turrets on the wall, big guns in the corners. Tap what you built to upgrade it. Tap the gate to repair it.';
   }
@@ -394,10 +408,18 @@
     if (!g) return;
     panelSig = structSig();
     const gold = g.gold;
+    if (MPC && typeof sel === 'number' && !mine(sel)) {       // the partner's place
+      const it = S.itemAt(g, sel), t = document.createElement('div'); t.className = 'ttl';
+      t.innerHTML = '<span>' + esc(MPC.name(S.sideOf(g, sel))) + '\u2019s side' + (it ? '<small>' + lab(it.type, S.isBld(sel) ? S.BUILD[it.type] : S.TOWER[it.type]).name + ', level ' + (it.lvl || 1) + '</small>' : '') + '</span>';
+      panel.appendChild(t);
+      const h = document.createElement('div'); h.className = 'hint'; h.textContent = 'Only ' + MPC.name(S.sideOf(g, sel)) + ' can build, upgrade and sell here. Your places are on the ' + (MPC.st.you ? 'right' : 'left') + '.'; panel.appendChild(h);
+      const row = document.createElement('div'); row.className = 'row'; row.appendChild(btn('<b>Close</b>', '', () => { sel = null; renderPanel(); })); panel.appendChild(row);
+      return;
+    }
     if (sel == null && g.offers.length) {       // a boss is beaten: one of three rewards
       const o = g.offers[0], t = document.createElement('div'); t.className = 'ttl'; t.innerHTML = '<span>Boss beaten! Take one reward</span>'; panel.appendChild(t);
       const grid = document.createElement('div'); grid.className = 'grid';
-      for (const k of o) grid.appendChild(btn('<b>' + S.REWARD[k].name + '</b><small>' + REWARD_TEXT[k](o) + '</small>', 'take', () => doAct({ a: 'r', k: S.REWARD[k].code })));
+      for (const k of o) grid.appendChild(btn('<b>' + S.REWARD[k].name + '</b><small>' + REWARD_TEXT[k](o) + '</small>', 'take', () => doAct({ a: 'r', k: S.REWARD[k].code, n: o.n })));
       panel.appendChild(grid); return;
     }
     if (sel == null) {
@@ -419,7 +441,7 @@
       const h = document.createElement('div'); h.className = 'hint'; h.textContent = (g.rules >= 8 ? 'One repair takes ' + Math.round(S.mendSecs(g)) + ' s, and the next costs more for a while.' : 'Enemies must break the gate before they can enter.') + ' The ' + lab('hut', S.BUILD.hut).name.toLowerCase() + ' mends the gate too.'; panel.appendChild(h);
       return;
     }
-    const isB = sel < S.NB, big = S.isBig(sel), item = S.itemAt(g, sel);
+    const isB = S.isBld(sel), big = S.isBig(sel), item = S.itemAt(g, sel);
     if (!item) {
       const t = document.createElement('div'); t.className = 'ttl'; t.innerHTML = '<span>' + (isB ? 'Build in the courtyard' : big ? 'Build a big defense' : 'Build on the wall') + '</span><span id="pgold" style="color:var(--gold)">' + Math.floor(gold) + ' gold</span>';
       panel.appendChild(t);
@@ -449,6 +471,7 @@
   }
   // buttons grey out as gold changes: update in place (never re-render under the finger); re-render only when the structure changes
   function structSig() {
+    if (MPC && typeof sel === 'number' && !mine(sel)) { const it = S.itemAt(g, sel); return sel + ':other:' + (it ? it.id + ':' + it.lvl : ''); }
     if (typeof sel === 'number') { const it = S.itemAt(g, sel); if (!it) return sel + ':empty'; return sel + ':' + it.type + ':' + it.id + ':' + (it.lvl || 1); }
     if (sel === 'gate') return 'gate:' + S.gateCost(g) + S.mending(g) + (S.gateCost(g) == null ? 'full' : g.gate.hp <= 0 ? 'broken' : 'dmg');
     return g.offers.length ? 'offer:' + g.bossKills + ':' + g.offers.length : hintText();
@@ -468,7 +491,7 @@
     const pg = panel.querySelector('#pgold'); if (pg) pg.textContent = Math.floor(g.gold) + ' gold';
     const md = panel.querySelector('#mend'); if (md) md.textContent = hpN(g.mend / S.REPAIR.hp * S.mendSecs(g)) + ' s left';
     const ph = panel.querySelector('#php');
-    if (ph) { const it = sel === 'gate' ? g.gate : (typeof sel === 'number' && sel >= S.NB ? g.towers[sel - S.NB] : null); if (it) ph.textContent = hpN(it.hp) + ' / ' + Math.round(it.max) + ' HP'; }
+    if (ph) { const it = sel === 'gate' ? g.gate : (typeof sel === 'number' && !S.isBld(sel) ? g.towers[sel - S.NB] : null); if (it) ph.textContent = hpN(it.hp) + ' / ' + Math.round(it.max) + ' HP'; }
   }
 
   // ---------- diagnostics ----------
@@ -692,9 +715,9 @@
     c.fillStyle = '#3b2a05'; c.font = '800 ' + Math.max(11, Math.round(T * .2)) + 'px system-ui,sans-serif'; c.textAlign = 'center'; c.textBaseline = 'middle'; c.fillText(String(lvl), x, y + T * .01);
   }
   function drawBuilding(c, th, b, i, t) {
-    const sam = th === 'samurai', p = S.BSLOTS[i], x = p.x * T, y = p.y * T, s = T * 1.45;
+    const sam = th === 'samurai', p = S.bldPos(g, i), x = p.x * T, y = p.y * T, s = T * (g.coop ? 1.3 : 1.45), k = g.coop ? .82 : 1;
     if (hasW('b_' + b.type)) {
-      softShadow(c, x, y + T * .25, s * .55, s * .38); ws(c, th, 'b_' + b.type, x, y + T * .2, b.type === 'farm' ? 1.15 : 1);
+      softShadow(c, x, y + T * .25, s * .55, s * .38); ws(c, th, 'b_' + b.type, x, y + T * .2, (b.type === 'farm' ? 1.15 : 1) * k);
       pips(c, x + s * .5, y - s * .62, b.lvl || 1, T);
       if (b.busy && (b.type === 'barracks' || b.type === 'archery')) { const F = S.FRIEND[b.type === 'barracks' ? 'footman' : 'archer'], f = Math.min(1, b.prog / F.time); c.fillStyle = 'rgba(0,0,0,.55)'; c.fillRect(x - s * .4, y + s * .56, s * .8, T * .1); c.fillStyle = BLUE; c.fillRect(x - s * .4, y + s * .56, s * .8 * f, T * .1); }
       return;
@@ -1041,7 +1064,8 @@
   function draw() {
     if (!g || !T || !CW) return;
     if (Painted.has(art) && Painted.ready(art)) {
-      Painted.draw(ctx, g, { T, CW, CH, dpr, S, sel });
+      Painted.draw(ctx, g, { T, CW, CH, dpr, S, sel, quiet: MPC ? s => !mine(s) : null });
+      drawHalves(ctx);
       drawStorm(ctx, performance.now() / 1000); drawSigns(ctx, performance.now() / 1000);
       drawFlash(ctx);
       return;
@@ -1057,16 +1081,18 @@
     const c = ctx;
     updateAims(t);
     // slots
-    for (let i = 0; i < S.NB; i++) if (!g.bld[i]) drawSlot(c, S.BSLOTS[i].x * T, S.BSLOTS[i].y * T, T * .55, sel === i);
-    for (let i = 0; i < S.NT; i++) if (!g.towers[i]) drawSlot(c, S.TSLOTS[i].x * T, S.TSLOTS[i].y * T, T * (i >= S.NS ? .62 : .36), sel === S.NB + i);
+    const quiet = s => !!MPC && !mine(s) && sel !== s;
+    const mark = (s, x, y, r) => { if (quiet(s)) c.globalAlpha = .3; drawSlot(c, x, y, r, sel === s); c.globalAlpha = 1; };
+    for (let i = 0; i < g.bld.length; i++) if (!g.bld[i]) { const p = S.bldPos(g, i); mark(S.bldSlot(i), p.x * T, p.y * T, T * (g.coop ? .48 : .55)); }
+    for (let i = 0; i < S.NT; i++) if (!g.towers[i]) mark(S.NB + i, S.TSLOTS[i].x * T, S.TSLOTS[i].y * T, T * (i >= S.NS ? .62 : .36));
     drawGate(c, theme, g.gate, t);
-    for (let i = 0; i < S.NB; i++) if (g.bld[i]) { drawBuilding(c, theme, g.bld[i], i, t); if (sel === i) { c.strokeStyle = '#fbbf24'; c.lineWidth = Math.max(2, T * .07); rr(c, S.BSLOTS[i].x * T - T * .8, S.BSLOTS[i].y * T - T * .8, T * 1.6, T * 1.6, T * .12); c.stroke(); } }
+    for (let i = 0; i < g.bld.length; i++) if (g.bld[i]) { drawBuilding(c, theme, g.bld[i], i, t); if (sel === S.bldSlot(i)) { const p = S.bldPos(g, i), q = g.coop ? .7 : .8; c.strokeStyle = '#fbbf24'; c.lineWidth = Math.max(2, T * .07); rr(c, (p.x - q) * T, (p.y - q) * T, T * 2 * q, T * 2 * q, T * .12); c.stroke(); } }
     for (let i = 0; i < S.NT; i++) if (g.towers[i]) drawTower(c, theme, g.towers[i]);
     // range ring of a selected tower / hut radius
     if (typeof sel === 'number') {
       let rg = 0, p = null;
-      if (sel >= S.NB) { p = S.TSLOTS[sel - S.NB]; const tw = g.towers[sel - S.NB]; rg = tw ? S.TOWER[tw.type].rng : 0; if (tw) { c.strokeStyle = '#fbbf24'; c.lineWidth = Math.max(2, T * .06); c.beginPath(); c.arc(p.x * T, p.y * T, T * (tw.big ? .85 : .55), 0, 7); c.stroke(); } }
-      else p = S.BSLOTS[sel];
+      if (!S.isBld(sel)) { p = S.TSLOTS[sel - S.NB]; const tw = g.towers[sel - S.NB]; rg = tw ? S.TOWER[tw.type].rng : 0; if (tw) { c.strokeStyle = '#fbbf24'; c.lineWidth = Math.max(2, T * .06); c.beginPath(); c.arc(p.x * T, p.y * T, T * (tw.big ? .85 : .55), 0, 7); c.stroke(); } }
+      else p = S.bldPos(g, S.bldIndex(sel));
       if (rg) { c.strokeStyle = 'rgba(251,191,36,.7)'; c.lineWidth = 1.5; c.setLineDash([6, 6]); c.beginPath(); c.arc(p.x * T, p.y * T, rg * T, 0, 7); c.stroke(); c.setLineDash([]); }
     }
     if (sel === 'gate') { c.strokeStyle = '#fbbf24'; c.lineWidth = Math.max(2, T * .07); rr(c, 6 * T - S.GATE.w * T / 2 - 4, 13 * T - T * .45, S.GATE.w * T + 8, T * .9, 5); c.stroke(); }
@@ -1075,7 +1101,7 @@
     for (const [u, s] of all) drawUnit(c, theme, u, s, t);
     for (const f of g.fx) drawFx(c, f);
     for (let i = 0; i < S.NT; i++) if (g.towers[i]) drawTowerTop(c, g.towers[i]);
-    drawStorm(c, t); drawSigns(c, t);
+    drawHalves(c); drawStorm(c, t); drawSigns(c, t);
     drawFlash(c);
   }
   function drawFlash(c) {
@@ -1128,6 +1154,187 @@
     const on = !paused && !g.over; GameAudio.bed('wind', on ? .6 : 0); GameAudio.bed('rain', on ? stormAmt : 0);
   }
 
+  // ---------- multiplayer: a coop match started from the play hub (?mp=<match id>) ----------
+  // Every client runs the same game; the server only orders the inputs (lockstep, mp.v1.js). Nothing here changes `g` except the driver's applyInput and tick.
+  const $ = id => document.getElementById(id);
+  const mine = s => !MPC || !MPC.st || (MPC.st.you >= 0 && S.mayUse(g, MPC.st.you, s));
+  function mpOverlay(title, text, o) {
+    o = o || {};
+    $('mpT').textContent = title; $('mpP').textContent = text || '';
+    $('mpS').innerHTML = (o.rows || []).map(r => '<div class="row"><span>' + esc(r[0]) + '</span><span>' + esc(r[1]) + '</span></div>').join('');
+    for (const [id, d] of [['mpB1', o.b1], ['mpB2', o.b2]]) { const b = $(id); b.style.display = d ? '' : 'none'; if (d) { b.textContent = d[0]; b.onclick = d[1]; } }
+    $('mpov').style.display = 'flex';
+  }
+  const mpHide = () => { $('mpov').style.display = 'none'; };
+  let noteT = 0;
+  function mpNote(txt, ms) { const n = $('mpnote'); n.textContent = txt; n.style.display = txt ? 'block' : 'none'; clearTimeout(noteT); if (txt && ms) noteT = setTimeout(() => { n.style.display = 'none'; }, ms); }
+  function toHub() { if (MPC && MPC.mp) MPC.mp.backToHub(); else location.href = '../'; }
+  const hubButton = { b1: ['Back to hub', toHub] };
+
+  // one tap, one input: the action says what the player saw, and nothing is shown until it comes back from the server
+  function mpSend(a) {
+    const M = MPC; if (!M || !M.drv || !M.drv.ready || !M.st || M.st.you < 0 || M.over) return;
+    const d = { a: a.a };
+    if (a.s != null) { d.s = a.s; const it = S.itemAt(g, a.s); if (it && a.a !== 'b') { d.id = it.id; if (a.a === 'u') d.l = it.lvl || 1; } }
+    if (a.k) d.k = a.k;
+    if (a.a === 'r') d.n = a.n;
+    if (a.a === 'g') d.r = g.gate.hp <= 0 ? 1 : 0;
+    const key = JSON.stringify(d), now = performance.now();
+    if (M.pend && M.pend.key === key && now - M.pend.t < 2000) return;
+    if (!M.mp.input(d)) { mpNote('No connection, try again', 2000); return; }
+    M.pend = { key, t: now };
+  }
+  const itemName = s => { const it = S.itemAt(g, s); return it ? lab(it.type, S.isBld(s) ? S.BUILD[it.type] : S.TOWER[it.type]).name : ''; };
+  function mpApply(slot, d) {
+    const M = MPC, you = M.st.you, live = M.drv && M.drv.ready;     // while catching up after a reconnect: no sounds, no notes
+    const sold = d && d.a === 's' && typeof d.s === 'number' ? S.itemAt(g, d.s) : null, offer = g.offers[0];
+    const err = S.apply(g, d, slot);
+    const own = slot === you;
+    if (own) M.pend = null;
+    if (own && d && d.a === 'x' && !err) { mpLeft(); return; }
+    if (!live || !d) return;
+    if (err) {
+      if (!own) return;
+      if (err === 'gold') { flashMsg('Not enough gold'); play('deny'); } else if (err === 'stale' || err === 'taken' || err === 'busy') flashMsg(M.name(1 - you) + ' was faster');
+      return;
+    }
+    const sound = { b: 'build', u: 'upgrade', s: 'sell', g: 'repair', r: 'reward' }[d.a]; if (sound) play(sound);
+    if (own) {
+      if (d.a === 'g') flashMsg(S.mending(g) ? 'The masons are at work' : 'Gate repaired');
+      if ((d.a === 'b' || d.a === 's') && sel === d.s) sel = null;
+    } else {
+      const who = M.name(slot);
+      if (d.a === 'b' || d.a === 'u') {       // something big: an expensive build, or a level 5 or 9
+        const it = S.itemAt(g, d.s), lvl = it.lvl || 1;
+        if (d.a === 'b' && it.inv >= 130) mpNote(who + ' built: ' + itemName(d.s), 3500);
+        else if (d.a === 'u' && (lvl === 5 || lvl === S.MAXLVL)) mpNote(who + ': ' + itemName(d.s) + ' is now level ' + lvl, 3500);
+      } else if (d.a === 's' && sold && sold.inv >= 200) mpNote(who + ' sold something big', 3000);
+      else if (d.a === 'g') mpNote(who + ' repairs the gate', 2500);
+      else if (d.a === 'r' && offer) { const k = offer.find(q => S.REWARD[q].code === d.k); if (k) mpNote(who + ' took the reward: ' + S.REWARD[k].name, 4000); }
+      else if (d.a === 'x') mpNote(who + ' left. Both sides are yours now.', 6000);
+      else if (d.a === 't') mpNote(who + ' looks after your side', 3000);
+    }
+    renderPanel();
+  }
+  function mpLeft() {
+    if (MPC.left) return;
+    MPC.left = true; MPC.over = true;
+    mpOverlay('You left the match', MPC.name(1 - MPC.st.you) + ' plays on with both sides.', hubButton);
+    MPC.mp.close();
+  }
+  function mpMenu() {                       // the menu button during a match: there is no pause, only leaving
+    const M = MPC;
+    if (!M || !M.st) { toHub(); return; }
+    if (M.over) return;
+    if (M.st.you < 0 || M.waiting) { mpOverlay('Leave the match?', '', { b1: ['Stay', () => { if (M.waiting) mpWaiting(); else mpHide(); }], b2: ['Leave', toHub] }); return; }
+    const other = 1 - M.st.you, alone = g.coop.out[other];
+    M.asking = true;
+    mpOverlay('Leave the match?', alone ? 'Your partner has left already: this ends the match.' : M.name(other) + ' plays on with both sides. You cannot come back.', {
+      b1: ['Keep playing', () => { M.asking = false; mpHide(); }],
+      b2: ['Leave', () => {
+        M.asking = false;
+        if (alone) { M.over = true; M.left = true; M.mp.end({ abandoned: true, time: Math.round(S.secs(g)), score: S.score(g) }); mpOverlay('You left the match', '', hubButton); return; }
+        M.mp.input({ a: 'x' });
+        mpOverlay('Leaving...', '', hubButton);
+      }]
+    });
+  }
+  function mpWaiting() {
+    const M = MPC, other = M.st.you < 0 ? 'the players' : M.name(1 - M.st.you);
+    mpOverlay('Waiting for ' + other, M.st.you < 0 ? 'The match starts in a moment.' : 'You defend the ' + (M.st.you ? 'right' : 'left') + ' half, ' + other + ' the ' + (M.st.you ? 'left' : 'right') + '. The match starts as soon as both pages are open.', { b2: ['Back to hub', toHub] });
+  }
+  function mpEnded() {
+    const M = MPC; if (M.shownEnd) return;
+    M.shownEnd = true; M.over = true; sel = null;
+    const result = { time: Math.round(S.secs(g)), kills: g.kills, bosses: g.bossKills, score: S.score(g) };
+    if (M.st.you >= 0) M.mp.end(result);       // both report the same result, the server keeps the first
+    const c = g.coop, rows = [['Castle held', fmt(S.secs(g))], ['Kills', g.kills], ['Bosses beaten', g.bossKills], ['Difficulty', g.difficulty], ['Score (both of you)', result.score]];
+    for (const p of [0, 1]) rows.push([M.name(p) + (p === M.st.you ? ' (you)' : ''), c.built[p] + ' built, ' + c.spent[p] + ' gold spent' + (c.out[p] ? ', left early' : '')]);
+    mpOverlay('The king has fallen', '', { rows, b1: ['Back to hub', toHub] });
+  }
+  // called every frame: run what is due, then whatever follows from who is connected (which is not part of the game: it goes in as an input)
+  function mpFrame() {
+    const M = MPC, now = performance.now();
+    const dt = M ? Math.min(1000, now - (M.last || now)) : 0;
+    if (M) M.last = now;
+    let care = false;
+    if (M && M.drv && M.st) {
+      M.drv.pump(dt);           // real time: a slow phone must still keep up with the server clock
+      const you = M.st.you, other = 1 - you;
+      if (you >= 0 && g.over && M.drv.backlog() === 0 && !M.left) mpEnded();
+      else if (you < 0 && g.over) mpEnded();
+      if (you >= 0 && M.drv.ready && !M.over) {
+        const c = g.coop, on = M.online[other];
+        if (on || M.waiting || c.out[other]) M.off = 0; else if (!M.off) M.off = now;
+        care = M.off && now - M.off >= 20000 && !c.care[other] && M.mp.online;
+        if ((c.care[you] || (c.care[other] && on)) && now - (M.backT || 0) > 1500) { M.backT = now; M.mp.input({ a: 'h' }); }
+      }
+    }
+    const b = $('care'), show = care ? 'block' : 'none';
+    if (b.style.display !== show) { b.style.display = show; if (care) b.textContent = 'Look after ' + M.name(1 - M.st.you) + '\u2019s side'; }
+  }
+  $('care').onclick = () => { if (MPC && MPC.mp) MPC.mp.input({ a: 't' }); };
+  // which half is whose: a faint ground of my own colour and a name over each half
+  function drawHalves(c) {
+    const M = MPC; if (!M || !M.st) return;
+    const you = M.st.you, q = g.coop;
+    for (const p of [0, 1]) {
+      const own = p === you, gone = q.out[p] || q.care[p], x0 = p ? 6 : S.CASTLE.x0 + .35, x1 = p ? S.CASTLE.x1 - .35 : 6;
+      if (own) { c.fillStyle = 'rgba(255,209,102,.07)'; c.fillRect(x0 * T, (S.CASTLE.y0 + .35) * T, (x1 - x0) * T, (S.CASTLE.y1 - S.CASTLE.y0 - .7) * T); c.fillStyle = 'rgba(255,209,102,.85)'; c.fillRect((x0 + .1) * T, (S.CASTLE.y1 - .42) * T, (x1 - x0 - .2) * T, 3); }
+      const txt = (own ? 'You' : M.name(p).slice(0, 12)) + (gone ? (q.out[p] ? ' (left)' : ' (away)') : !own && M.online[p] === false ? ' (offline)' : '');
+      c.font = '700 ' + Math.max(12, Math.round(T * .42)) + 'px system-ui,sans-serif'; c.textAlign = 'center'; c.textBaseline = 'middle';
+      const w = c.measureText(txt).width + 14, x = (p ? 8.4 : 3.6) * T, y = 14.75 * T, h = Math.max(18, T * .65);
+      c.fillStyle = 'rgba(10,8,4,.8)'; rr(c, x - w / 2, y - h / 2, w, h, 7); c.fill();
+      if (own) { c.strokeStyle = '#ffd166'; c.lineWidth = 1.5; c.stroke(); }
+      c.fillStyle = own ? '#ffd166' : '#dfe9ee'; c.fillText(txt, x, y + 1);
+    }
+  }
+  function loadScript(src) { return new Promise((res, rej) => { const el = document.createElement('script'); el.src = src; el.onload = res; el.onerror = () => rej(new Error('cannot load ' + src)); document.head.appendChild(el); }); }
+  async function mpStart(mid) {
+    const fail = (title, text) => mpOverlay(title, text, { b1: ['Back to hub', () => { location.href = '../'; }], b2: ['Single player', () => { location.href = location.pathname; }] });
+    mpOverlay('Connecting...', '');
+    try { await loadScript('../mp.v1.js'); } catch (e) { return fail('Multiplayer is not available here', 'It works when the game is opened from the play hub.'); }
+    const mp = new MP.Client();
+    const M = MPC = { mp, st: null, drv: null, waiting: true, over: false, left: false, shownEnd: false, asking: false, online: [true, true], names: [], off: 0, pend: null };
+    M.name = i => String(M.names[i] || 'Player ' + (i + 1));
+    mp.on('close', () => { if (!M.over) mpNote('Connection lost, reconnecting...'); });
+    mp.on('reconnected', () => { M.pend = null; mpNote('Connected again', 2500); });
+    mp.on('shutdown', () => mpNote('The server is restarting, the match will end.'));
+    mp.on('replaced', () => mpOverlay('Open in another tab', 'This match is open in another tab or window.', { b1: ['Back to hub', () => { location.href = '../'; }] }));
+    mp.on('match.presence', m => {
+      if (!M.st || m.slot === M.st.you) return;
+      M.online[m.slot] = m.online;
+      if (!M.over && !g.coop.out[m.slot]) mpNote(M.name(m.slot) + (m.online ? ' is back' : ' lost the connection, the game goes on'), 3500);
+    });
+    mp.on('match.start', () => { if (M.waiting) { M.waiting = false; mpHide(); } });
+    mp.on('match.ended', m => {       // a slow page may not have simulated up to the end yet: give it a moment to show its own numbers
+      setTimeout(() => {
+        if (M.shownEnd || M.left || g.over) return;
+        M.over = true; mpOverlay('Match over', m.result && m.result.abandoned ? 'The match was abandoned.' : 'The match has ended.', hubButton);
+      }, 3000);
+    });
+    mp.on('desync', () => mpNote('The two games went out of step. Please tell the host and start again.'));
+    mp.on('error', e => { if (e.ref === 'match.input') { M.pend = null; mpNote(e.msg || e.code, 2500); } });
+    let st;
+    try { await mp.connect(); st = await mp.joinMatch(mid); } catch (e) { return fail('Cannot join the match', String(e.message || e) === 'cannot connect' ? 'The server cannot be reached.' : (e.message || 'The match is no longer there.')); }
+    M.drv = mp.driver({
+      ticksPerTurn: Math.max(1, Math.round(st.turnMs / 1000 / S.DT)), hashEvery: 50,
+      init(s) {
+        M.st = s; M.names = s.players.map(p => p.name); M.pend = null; M.off = 0;
+        M.online = [0, 1].map(i => i === s.you || (s.online || []).includes(i));
+        g = S.newGame({ seed: s.seed, difficulty: (s.options || {}).difficulty, coop: true });
+        sel = null; resetStorm(); resize(); renderPanel();
+      },
+      applyInput: mpApply,
+      tick() { S.tick(g); },
+      hash() { return String(S.hash(g)); }
+    });
+    M.waiting = !st.started;
+    if (M.waiting) mpWaiting(); else mpHide();
+    if (st.you >= 0 && Object.values(st.log || {}).some(t => t && t.some(([p, d]) => p === st.you && d && d.a === 'x'))) { M.left = true; M.over = true; mpOverlay('You left this match', '', hubButton); mp.close(); }
+    else if (st.ended) setTimeout(() => { if (!M.shownEnd) { M.over = true; mpOverlay('Match over', 'The match has ended.', hubButton); } }, 3000);
+  }
+
   // ---------- main loop ----------
   function frame(ts) {
     GameUI.raf(frame);
@@ -1136,7 +1343,8 @@
   }
   function advance(dt) {
     if (flashT > 0) flashT -= dt;
-    if (g && !paused) {
+    if (MPID) mpFrame();
+    else if (g && !paused) {
       if (rep) {
         if (rep.playing) {
           acc += dt * rep.speed; let n = 0;
@@ -1154,6 +1362,7 @@
   // test hooks
   window.__game = () => g; window.__draw = draw; window.__step = ms => advance(ms / 1000); window.__sim = S; window.__save = () => saver.now();
   window.__act = a => { const e = S.act(g, a); renderPanel(); return e; };
+  window.__mp = () => MPC;
 
   // ---------- asset sheet and demo scene (demo.js) ----------
   if (DEMO !== null) {
@@ -1174,14 +1383,14 @@
   }
 
   // ---------- start ----------
-  g = S.load(saver.read()) || S.newGame({ difficulty });
+  g = MPID ? S.newGame({ seed: 1, coop: true }) : S.load(saver.read()) || S.newGame({ difficulty });
   if (S.DIFFICULTY[g.difficulty] === undefined) g = S.newGame({ difficulty });
   resetStorm(); renderPanel();
   GameUI.init({
     assetSheet: true,
     title: 'Castle Storm', version: S.VERSION + ' \u00b7 castle storm', keyPrefix: 'castlestorm-',
     replayHint: 'Paste a replay code (' + S.CODE + '.\u2026)',
-    restartHint: 'Reloads the app. The running game is kept.', quitKeepsGame: true, onQuit: () => saver.now(), beforeWipe: () => saver.stop(), calm: true,
+    restartHint: 'Reloads the app. The running game is kept.', quitKeepsGame: true, onQuit: () => saver && saver.now(), beforeWipe: () => saver && saver.stop(), calm: true,
     sound: { test: lv => GameAudio.test('ram', lv) },
     rows: [
       { id: 'name', type: 'text', label: 'Leaderboard name', max: 12, def: 'King', clean: cleanName, get: () => pname, set: v => { pname = cleanName(v); store('castlestorm-name', pname); } },
@@ -1197,9 +1406,10 @@
     loadReplay: code => { const dr = S.decodeReplayWhy(code), rp = dr.rp; return rp ? { label: rp.name + ', ' + rp.difficulty + ', ' + fmt(rp.end / 60) } : { err: dr.err, href: dr.href, hrefText: dr.hrefText }; },
     watchReplay: code => startReplay(code),
     deviceInfo: dbgText,
-    onOpen: () => setPause('menu', true), onClose: () => setPause('menu', false)
+    onOpen: () => setPause('menu', true), onClose: () => setPause('menu', false),
+    multiplayer: true      // Join / Host open the play hub (only when this page is served by it)
   });
-  GameUI.open('main');
+  if (MPID) mpStart(MPID); else GameUI.open('main');     // from the hub the game goes straight into the match
   GameUI.raf(frame);
 })();
 </script>

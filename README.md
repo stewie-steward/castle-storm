@@ -90,9 +90,20 @@ Score = 10 per second survived + 5 per kill + 100 per boss destroyed, and the su
 ## Replays
 Every game is reproducible from its **replay code** (`SC8.<seed>.<name>.<end tick>.<difficulty>.<moves>`) shown on the end screen and in the leaderboard (copy button, play button). The replay player has 1x / 2x / 4x and pause. Codes only work with the same rules version: codes of rules 7 (`SC7`) still play, by their own rules, and a running game of rules 7 goes on by them; codes of older rules (`SC6` and before) are named as old and do not play; leaderboard rows from older rules keep their score without the play button. The theme is not part of the code (replays show in your current theme).
 
+## Multiplayer
+Two players can defend one castle together. It works when the game is opened from the play hub: host or join a room there, the host picks the difficulty.
+
+- One castle, one purse: the gold is shared, and so are the gate, the king, the score and the end.
+- The left half belongs to one player, the right half to the other: 5 building places and 6 tower places each (two building places more per side than you have alone). Only the owner builds, upgrades and sells there.
+- Both may repair the gate. After a boss both see the three rewards, the first tap decides.
+- The swarms grow faster than in a game for one.
+- There is no pause. If your partner loses the connection for 20 seconds you can look after their side until they are back. Whoever leaves through the menu hands both sides to the partner for good.
+
 ## Run and test locally
 Plain files, no build step: serve the folder (`python3 -m http.server`) and open `index.html`.
 - `node test/rules.js`: rule checks (gate, walls, towers, oil, buildings, upgrades, bosses, crowds, replay determinism, score).
+- `node test/coop.js`: rule checks of the coop game for two.
+- `node test/balance-coop.js`: bots, coop against single player with the same plan.
 - `node test/balance.js`: bot games per strategy and difficulty (`SEEDS=6 DIFF=normal node test/balance.js`).
 - `node test/endgame.js`: a bot with a fully maxed castle (everything level 9 from the first tick) must be overrun by 30:00; slow (minutes per game).
 - `node test/curve.js`: redraws `docs/enemy-curve.svg`.

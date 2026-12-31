@@ -20,6 +20,13 @@
   const TSLOTS = [{ x: 4.5, y: 5 }, { x: 7.5, y: 5 }, { x: 2.5, y: 7.2 }, { x: 2.5, y: 10.8 }, { x: 9.5, y: 7.2 }, { x: 9.5, y: 10.8 }, { x: 3.9, y: 13 }, { x: 8.1, y: 13 },
     { x: 2.5, y: 5 }, { x: 9.5, y: 5 }, { x: 2.5, y: 13 }, { x: 9.5, y: 13 }];
   const NB = BSLOTS.length, NT = TSLOTS.length, NS = 8;      // NS = number of small tower slots (the first NS of TSLOTS)
+  // ---- coop: two players, one castle, one purse ----
+  // Player 0 owns the west half (x < 6), player 1 the east. Five building places each (the six of single player are moved closer
+  // to the walls to make room) and six tower places each. Slot ids: 0-17 as in single player, the four extra building places 18-21.
+  // Even building index = west, odd = east. The way from the gate to the king stays free.
+  const CBSLOTS = [{ x: 3.7, y: 6.3 }, { x: 8.3, y: 6.3 }, { x: 3.7, y: 8 }, { x: 8.3, y: 8 }, { x: 3.7, y: 9.7 }, { x: 8.3, y: 9.7 }, { x: 3.7, y: 11.4 }, { x: 8.3, y: 11.4 }, { x: 5.15, y: 6.9 }, { x: 6.85, y: 6.9 }];
+  // budget: the swarms of a coop game grow this much faster (two players, four more places)
+  const COOP = { budget: 1.55 };
   // wall boxes (axis aligned): the south wall has a 1.6 wide gate gap
   const WALLS = [
     { x0: 2.5 - WT, y0: 5 - WT, x1: 9.5 + WT, y1: 5 + WT },
@@ -158,7 +165,7 @@
     opts = opts || {};
     const seed = (opts.seed != null ? opts.seed : (Math.random() * 4294967296) >>> 0) >>> 0;
     const difficulty = DIFFICULTY[opts.difficulty] ? opts.difficulty : 'normal';
-    return {
+    const g = {
       seed, difficulty, rng: mulberry32(seed), tick: 0, over: false, noSpawn: !!opts.noSpawn,
       gold: START_GOLD, budget: 0, nextId: 1, kills: 0, spentTotal: 0,
       gate: { kind: 'gate', x: GATE.x, y: GATE.y, r: GATE.r, nx: 6, ny: GY_OUT, hp: GATE_HP, max: GATE_HP },
@@ -170,6 +177,24 @@
       raidN: 0, raid: null, raidLast: '', offers: [], perk: { tow: 0, sold: 0, iron: 1, swift: 1, tax: 0 },
       rules: opts.rules || RULES, mend: 0, worn: 0, wornT: 0,
     };
+    // coop only (a single-player state has none of these fields): out = left for good, care = away, the partner looks after that side
+    if (opts.coop) { g.bld = new Array(CBSLOTS.length).fill(null); g.coop = { out: [false, false], care: [false, false], spent: [0, 0], built: [0, 0] }; }
+    return g;
+  }
+  // ---- places ----
+  const NEXTRA = CBSLOTS.length - NB;
+  const isBld = s => (s >= 0 && s < NB) || (s >= NB + NT && s < NB + NT + NEXTRA);
+  const bldIndex = s => s < NB ? s : s - NT;                  // building place id -> index in g.bld
+  const bldSlot = i => i < NB ? i : i + NT;                   // and back
+  const bldPos = (g, i) => (g.coop ? CBSLOTS : BSLOTS)[i];
+  const isSlot = (g, s) => s >= 0 && s < NB + NT + (g.coop ? NEXTRA : 0);
+  const slotPos = (g, s) => isBld(s) ? bldPos(g, bldIndex(s)) : TSLOTS[s - NB];
+  const sideOf = (g, s) => slotPos(g, s).x < 6 ? 0 : 1;
+  // may player p build, upgrade and sell at place s?
+  function mayUse(g, p, s) {
+    if (!g.coop) return true;
+    const c = g.coop, o = sideOf(g, s);
+    return !c.out[p] && (o === p || c.out[o] || c.care[o]);
   }
   const secs = g => g.tick * DT;
 
@@ -182,13 +207,16 @@
   const healMul = b => 1 + 0.25 * (lv(b) - 1);
   const capOf = (ft, lvl) => FRIEND[ft].cap + (lvl - 1);
   const upgCost = (base, lvl) => lvl >= MAXLVL ? null : Math.round(base * UPG_MUL[lvl - 1] / 5) * 5;
-  const baseCost = (g, s) => s < NB ? BUILD[g.bld[s].type].cost : TOWER[g.towers[s - NB].type].cost;
-  const itemAt = (g, s) => s < NB ? g.bld[s] : g.towers[s - NB];
-  const isBig = s => s >= NB + NS;
+  const baseCost = (g, s) => isBld(s) ? BUILD[g.bld[bldIndex(s)].type].cost : TOWER[g.towers[s - NB].type].cost;
+  const itemAt = (g, s) => isBld(s) ? g.bld[bldIndex(s)] : g.towers[s - NB];
+  const isBig = s => s >= NB + NS && s < NB + NT;
 
   // ---- player actions (the only inputs; logged for replays) ----
   // {a:'r', k:code} take a reward; {a:'b', s:slot, k:code}  build; {a:'s', s:slot} sell; {a:'u', s:slot} upgrade; {a:'g'} repair / rebuild the gate
   // slot = player slot (SPEC S): single player has only slot 0
+  // In coop every action also says what the player saw, because the partner may have acted first: upgrade {l: level} and sell carry
+  // the {id} of the thing, repair {r: 1 to rebuild, 0 to repair}, a reward {n} of its offer. And: {a:'x'} I leave for good,
+  // {a:'t'} I look after my partner's side while they are away, {a:'h'} hand it back.
   function act(g, a, slot) {
     if (g.over) return 'over';
     const err = apply(g, a, slot);
@@ -196,16 +224,44 @@
     return err;
   }
   function apply(g, a, slot) {
+    if (g.coop) return applyCoop(g, a, slot);
     if (slot) return 'slot';
+    return applyOwn(g, a);
+  }
+  function applyCoop(g, a, p) {
+    const c = g.coop;
+    if (g.over) return 'over';
+    if ((p !== 0 && p !== 1) || c.out[p]) return 'player';
+    if (!a || typeof a !== 'object') return 'action';
+    if (a.a === 'x') { c.out[p] = true; c.care[p] = false; return null; }
+    if (a.a === 't') { if (!c.out[1 - p]) c.care[1 - p] = true; return null; }
+    if (a.a === 'h') { c.care[0] = c.care[1] = false; return null; }
+    if (a.a === 'b' || a.a === 's' || a.a === 'u') {
+      if (!Number.isInteger(a.s) || !isSlot(g, a.s)) return 'slot';
+      if (!mayUse(g, p, a.s)) return 'owner';
+      if (a.a !== 'b') {
+        const it = itemAt(g, a.s); if (!it) return 'empty';
+        if (a.id !== it.id || (a.a === 'u' && a.l !== lv(it))) return 'stale';
+      }
+    } else if (a.a === 'r') {
+      if (!g.offers.length || a.n !== g.offers[0].n) return 'stale';
+    } else if (a.a === 'g') {
+      if (!!a.r !== (g.gate.hp <= 0)) return 'stale';
+    } else return 'action';
+    const before = g.spentTotal, err = applyOwn(g, a);
+    if (!err) { c.spent[p] += g.spentTotal - before; if (a.a === 'b') c.built[p]++; }
+    return err;
+  }
+  function applyOwn(g, a) {
     if (a.a === 'b') {
       const s = a.s | 0;
-      if (s < 0 || s >= NB + NT) return 'slot';
-      if (s < NB) {
+      if (!isSlot(g, s)) return 'slot';
+      if (isBld(s)) {
         const type = BORDER.find(t => BUILD[t].code === a.k); if (!type) return 'type';
-        if (g.bld[s]) return 'taken';
+        if (g.bld[bldIndex(s)]) return 'taken';
         if (g.gold < BUILD[type].cost) return 'gold';
         g.gold -= BUILD[type].cost; g.spentTotal += BUILD[type].cost;
-        g.bld[s] = { type, id: g.nextId++, busy: false, prog: 0, slot: s, lvl: 1, inv: BUILD[type].cost };
+        g.bld[bldIndex(s)] = { type, id: g.nextId++, busy: false, prog: 0, slot: s, lvl: 1, inv: BUILD[type].cost };
       } else {
         const type = (isBig(s) ? BIGORDER : TORDER).find(t => TOWER[t].code === a.k); if (!type) return 'type';
         const i = s - NB;
@@ -220,18 +276,18 @@
     }
     if (a.a === 's') {
       const s = a.s | 0;
-      if (s >= 0 && s < NB + NT && itemAt(g, s)) { const it = itemAt(g, s); g.gold += Math.floor(it.inv / 2); if (s < NB) { g.bld[s] = null; g.fr = g.fr.filter(f => f.src !== it.id); } else g.towers[s - NB] = null; return null; }   // selling a barracks or archery sends its soldiers home
+      if (isSlot(g, s) && itemAt(g, s)) { const it = itemAt(g, s); g.gold += Math.floor(it.inv / 2); if (isBld(s)) { g.bld[bldIndex(s)] = null; g.fr = g.fr.filter(f => f.src !== it.id); } else g.towers[s - NB] = null; return null; }   // selling a barracks or archery sends its soldiers home
       return 'empty';
     }
     if (a.a === 'u') {
       const s = a.s | 0;
-      if (s < 0 || s >= NB + NT) return 'slot';
+      if (!isSlot(g, s)) return 'slot';
       const it = itemAt(g, s); if (!it) return 'empty';
       if (lv(it) >= MAXLVL) return 'max';
       const c = upgCost(baseCost(g, s), lv(it));
       if (g.gold < c) return 'gold';
       g.gold -= c; g.spentTotal += c; it.inv += c; it.lvl = lv(it) + 1;
-      if (s >= NB) { const T = TOWER[it.type], nm = T.hp * DMG_TABLE[it.lvl - 1] * (it.m || 1); it.hp += nm - it.max; it.max = nm; }
+      if (!isBld(s)) { const T = TOWER[it.type], nm = T.hp * DMG_TABLE[it.lvl - 1] * (it.m || 1); it.hp += nm - it.max; it.max = nm; }
       return null;
     }
     if (a.a === 'r') {
@@ -525,7 +581,7 @@
         b.prog += DT;
         if (b.prog >= F.time) {
           b.busy = false;
-          const p = BSLOTS[b.slot];
+          const p = bldPos(g, bldIndex(b.slot));
           g.fr.push({ id: g.nextId++, type: ft, hunt: nextHunt(g, ft), src: b.id, idx: cnt, x: p.x, y: p.y + 0.5, px: p.x, py: p.y + 0.5, r: F.r, hp: F.hp * sm, max: F.hp * sm, m: sm, cd: 0, tgt: null, rt: 0 });
           counts[b.id] = cnt + 1;
         }
@@ -832,7 +888,7 @@
     g.gold += income(g) * DT;
     // enemies come in swarms without a break: spend a budget that grows over time
     if (!g.noSpawn) {
-      { const u = lateU(g); g.budget += (0.4 + 0.009 * secs(g)) * (1 + LATE.budget * u * u) * DIFFICULTY[g.difficulty] * DT; }
+      { const u = lateU(g); g.budget += (0.4 + 0.009 * secs(g)) * (1 + LATE.budget * u * u) * DIFFICULTY[g.difficulty] * DT * (g.coop ? COOP.budget : 1); }
       if (g.tick % 60 === 0) { if (nextBoss(g) <= 0) spawnBoss(g); if (!g.raid && nextRaid(g) <= RAID.warn) planRaid(g); if (g.raid && nextRaid(g) <= 0) startRaid(g); spawnWave(g); }
     }
     if (v8(g)) stepMasons(g);
@@ -973,6 +1029,6 @@
   const rankOf = place => place === 1 ? RANKS[0] : place <= 3 ? RANKS[1] : RANKS[2];
 
   const api = { VERSION, CODE, DT, W, H, CASTLE, WT, GATE, KING_POS, WOOD, TUP, BSLOTS, TSLOTS, NB, NT, NS, BIGORDER, MAXLVL, DMG_TABLE, BOSS, capOf, upgCost, baseCost, itemAt, isBig, healMul, nextBoss, spawnBoss, WALLS, GATEBOX, BUILD, BORDER, TOWER, TORDER, FRIEND, ENEMY, EORDER, HEAL, DIFFICULTY, SCORE, START_GOLD, GATE_HP, KING_HP,
-    newGame, tick, act, apply, gateCost, income, towMul, soldMul, score, points, secs, encodeReplay, decodeReplay, decodeReplayWhy, newReplay, replayTick, hash, rankOf, RANKS, mulberry32, inCastle, waypoint, inWood, POSTS, NWALLPOSTS, towerTarget, TUNE, LADDER, LATE, FRONT, FLANK, RAID, RAIDS, REWARD, RORDER, rewardGold, nextRaid, REPAIR, POWDER, RULES, mending, mendSecs, rewards, plays, save, load, hpScale, dmgScale };
+    newGame, tick, act, apply, CBSLOTS, COOP, isBld, bldIndex, bldSlot, bldPos, isSlot, slotPos, sideOf, mayUse, gateCost, income, towMul, soldMul, score, points, secs, encodeReplay, decodeReplay, decodeReplayWhy, newReplay, replayTick, hash, rankOf, RANKS, mulberry32, inCastle, waypoint, inWood, POSTS, NWALLPOSTS, towerTarget, TUNE, LADDER, LATE, FRONT, FLANK, RAID, RAIDS, REWARD, RORDER, rewardGold, nextRaid, REPAIR, POWDER, RULES, mending, mendSecs, rewards, plays, save, load, hpScale, dmgScale };
   if (typeof module !== 'undefined' && module.exports) module.exports = api; else root.Sim = api;
 })(typeof self !== 'undefined' ? self : this);

@@ -147,14 +147,17 @@
       c.save(); c.globalAlpha = L.shade; c.translate(ox, oy); c.scale(k, k); c.fillStyle = cpat; c.fillRect(-ox / k, -oy / k, CW / k, CH / k); c.restore(); }
 
     // empty places: a quiet ring with a plus
-    const slot = (x, y, rx, ry, on) => {
-      const a = on ? 1 : .38 + .14 * Math.sin(now * 2.4 + x + y);
+    const slot = (x, y, rx, ry, on, quiet) => {
+      const a = on ? 1 : quiet ? .14 : .38 + .14 * Math.sin(now * 2.4 + x + y);
+      const dim = quiet && !on;        // coop: the partner's empty places stay in the background
       if (on) P.light(c, L.glowP, x, y, rx * 1.8, ry * 1.8, .5);
       c.strokeStyle = `rgba(${L.ring},${a})`; c.lineWidth = on ? 2.5 : 1.5; c.setLineDash(on ? [] : [5, 4]); c.beginPath(); c.ellipse(x, y, rx, ry, 0, 0, 7); c.stroke(); c.setLineDash([]);
-      const p = Math.min(rx, ry) * .45; c.strokeStyle = `rgba(${L.ring},${Math.min(1, a + .25)})`; c.lineWidth = 2; c.beginPath(); c.moveTo(x - p, y); c.lineTo(x + p, y); c.moveTo(x, y - p); c.lineTo(x, y + p); c.stroke();
+      const p = Math.min(rx, ry) * .45; c.strokeStyle = `rgba(${L.ring},${dim ? a : Math.min(1, a + .25)})`; c.lineWidth = dim ? 1 : 2; c.beginPath(); c.moveTo(x - p, y); c.lineTo(x + p, y); c.moveTo(x, y - p); c.lineTo(x, y + p); c.stroke();
     };
-    for (let i = 0; i < S.NB; i++) if (!g.bld[i]) slot(S.BSLOTS[i].x * T, S.BSLOTS[i].y * T + T * .25, T * .75, T * .5, sel === i);
-    if (typeof sel === 'number' && sel >= S.NB) {
+    // coop has more, smaller places for houses; v.quiet(place) = not mine
+    const bw = g.coop ? 1.4 : 1.95, bh = g.coop ? 1.5 : 2.05, quiet = v.quiet || (() => false);
+    for (let i = 0; i < g.bld.length; i++) if (!g.bld[i]) { const p = S.bldPos(g, i), id = S.bldSlot(i); slot(p.x * T, p.y * T + T * .25, T * (g.coop ? .6 : .75), T * (g.coop ? .4 : .5), sel === id, quiet(id)); }
+    if (typeof sel === 'number' && !S.isBld(sel)) {
       const p = S.TSLOTS[sel - S.NB], tw = g.towers[sel - S.NB];
       if (tw) { c.strokeStyle = `rgba(${L.ring},.75)`; c.fillStyle = `rgba(${L.ring},.07)`; c.lineWidth = 1.5; c.setLineDash([6, 6]); c.beginPath(); c.arc(p.x * T, p.y * T, S.TOWER[tw.type].rng * T, 0, 7); c.fill(); c.stroke(); c.setLineDash([]); }
     }
@@ -244,15 +247,15 @@
       } else items.push([S.GATE.y + S.WT - .05, () => P.stand(c, look + '/rubble', gx, gy + T * .1, T * 2.1, T * .9)]);
     }
     // buildings
-    for (let i = 0; i < S.NB; i++) if (g.bld[i]) {
-      const b = g.bld[i], p = S.BSLOTS[i], x = p.x * T, y = (p.y + .72) * T, key = p.y + .72;
-      const [w, h] = fit(b.type, T * 1.95, T * 2.05), a = see('b' + i, x - w / 2, y - h, x + w / 2, y - T * .15, key);
+    for (let i = 0; i < g.bld.length; i++) if (g.bld[i]) {
+      const b = g.bld[i], p = S.bldPos(g, i), x = p.x * T, y = (p.y + .72) * T, key = p.y + .72;
+      const [w, h] = fit(b.type, T * bw, T * bh), a = see('b' + i, x - w / 2, y - h, x + w / 2, y - T * .15, key);
       items.push([key, () => {
         P.shadow(c, x + T * .25, y - T * .1, w * .55, T * .32, .65);
-        P.stand(c, look + '/' + b.type, x, y, T * 1.95, T * 2.05, { alpha: a });
+        P.stand(c, look + '/' + b.type, x, y, T * bw, T * bh, { alpha: a });
         if (b.type === 'armory' || b.type === 'tavern') P.light(c, L.lamp === 'neon' ? '#5ff3ff' : '#ff9a2a', x, y - T * .45, T * .7, T * .45, (.16 + .05 * Math.sin(now * 9 + i)) * a);
         if (b.type === 'armory' && Math.random() < dt * 5) parts.emit(x + w * .22, y - h * .92, 1, { a: -1.4, spread: .3, v0: 6, v1: 16, c: L.smoke, add: false, r0: T * .08, r1: T * .16, grow: T * .5, jx: 2, l0: 1.5, l1: 3 });
-        if (sel === i) { c.strokeStyle = `rgb(${L.ring})`; c.lineWidth = 2.5; c.beginPath(); c.ellipse(x, y - T * .2, T * 1.0, T * .5, 0, 0, 7); c.stroke(); }
+        if (sel === S.bldSlot(i)) { c.strokeStyle = `rgb(${L.ring})`; c.lineWidth = 2.5; c.beginPath(); c.ellipse(x, y - T * .2, T * bw / 2, T * .5, 0, 0, 7); c.stroke(); }
       }]);
     }
     // towers on the wall and in the corners
@@ -311,7 +314,7 @@
     items.sort((a, b) => a[0] - b[0]);
     for (const it of items) it[1]();
     // empty tower places sit on the wall pieces: mark them after those
-    for (let i = 0; i < S.NT; i++) if (!g.towers[i]) { const p = S.TSLOTS[i], big = i >= S.NS; slot(p.x * T, (p.y - (big ? BS : PZ)) * T, T * (big ? .52 : .32), T * (big ? .4 : .26), sel === S.NB + i); }
+    for (let i = 0; i < S.NT; i++) if (!g.towers[i]) { const p = S.TSLOTS[i], big = i >= S.NS; slot(p.x * T, (p.y - (big ? BS : PZ)) * T, T * (big ? .52 : .32), T * (big ? .4 : .26), sel === S.NB + i, quiet(S.NB + i)); }
 
     // lights: torches / lantern flames / neon posts
     const lamps = L.lamp === 'torch' ? [[S.GATE.x - 1.05, 12.05], [S.GATE.x + 1.05, 12.05], [S.CASTLE.x0, S.CASTLE.y0 - .95], [S.CASTLE.x1, S.CASTLE.y0 - .95], [S.CASTLE.x0, S.CASTLE.y1 - .95], [S.CASTLE.x1, S.CASTLE.y1 - .95]]
@@ -398,7 +401,7 @@
       badge(c, x + w * .36, top - h * .72, t.lvl || 1, T, L);
       if (t.hp < t.max) bar(c, x, top + T * .08, T * (t.big ? 1.3 : .85), t.hp / t.max, t.hp / t.max > .5 ? '#4ade80' : t.hp / t.max > .25 ? '#facc15' : '#f87171');
     }
-    for (let i = 0; i < S.NB; i++) if (g.bld[i]) { const p = S.BSLOTS[i], [w, h] = fit(g.bld[i].type, T * 1.95, T * 2.05); badge(c, p.x * T + w * .4, (p.y + .72) * T - h * .82, g.bld[i].lvl || 1, T, L); }
+    for (let i = 0; i < g.bld.length; i++) if (g.bld[i]) { const p = S.bldPos(g, i), [w, h] = fit(g.bld[i].type, T * bw, T * bh); badge(c, p.x * T + w * .4, (p.y + .72) * T - h * .82, g.bld[i].lvl || 1, T, L); }
     if (sel === 'gate') { c.strokeStyle = `rgb(${L.ring})`; c.lineWidth = 2.5; const gx = S.GATE.x * T, gy = (S.GATE.y + S.WT) * T; c.strokeRect(gx - T * 1.2, gy - T * 1.9, T * 2.4, T * 1.95); }
     // tint and vignette (prepared with the board)
     c.save(); c.setTransform(1, 0, 0, 1, 0, 0); c.drawImage(ovl, 0, 0); c.restore();
