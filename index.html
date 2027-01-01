@@ -147,7 +147,7 @@
   <div id="mpov"><h1 id="mpT"></h1><p id="mpP"></p><div id="mpS"></div><button id="mpB1"></button><button id="mpB2"></button></div>
   <div id="rbar"><button id="rPlay">&#10074;&#10074;</button><button class="sp on" data-s="1">1x</button><button class="sp" data-s="2">2x</button><button class="sp" data-s="4">4x</button><span class="tmr" id="rTime"></span><button id="rExit">Exit</button></div>
 </div>
-<script src="ui.js"></script>
+<script src="ui.js?13"></script>
 <script src="audio.js"></script>
 <script src="sounds.js?8"></script>
 <script src="sim.js?9"></script>
@@ -268,7 +268,7 @@
     rows.push(['Level ' + g.difficulty, '\u00d7 ' + S.SCORE.level[g.difficulty]]);
     rows.push(['Score', sc, 'tot']);
     setPause('end', true);
-    GameUI.end({ title: 'The king has fallen', won: false, text: 'You held the castle for ' + fmt(t) + '.' + (g.fell ? ' The gate fell at ' + fmt(g.fell / 60) + '.' : ' The gate still stood: they came over the wall.'),
+    GameUI.end({ online: { score: sc, filters: { difficulty: g.difficulty } }, title: 'The king has fallen', won: false, text: 'You held the castle for ' + fmt(t) + '.' + (g.fell ? ' The gate fell at ' + fmt(g.fell / 60) + '.' : ' The gate still stood: they came over the wall.'),
       tip: best ? 'New best score!' : g.fell && !g.fixed ? 'Next time: tap the gate and repair it in time.' : !g.bld.some(b => b && b.type === 'hut') ? 'Next time: a ' + lab('hut', S.BUILD.hut).name.toLowerCase() + ' heals the gate all the time.' : '',
       rows, code, watch: startReplay, board: el => renderBoard(row.id, el), again: () => start(), menu: () => GameUI.open('main') });
   }
@@ -1297,9 +1297,9 @@
     const mp = new MP.Client();
     const M = MPC = { mp, st: null, drv: null, waiting: true, over: false, left: false, shownEnd: false, asking: false, online: [true, true], names: [], off: 0, pend: null };
     M.name = i => String(M.names[i] || 'Player ' + (i + 1));
-    mp.on('close', () => { if (!M.over) mpNote('Connection lost, reconnecting...'); });
+    mp.on('close', () => { if (!M.over) mpNote(mp.updating ? 'Server is updating, the match continues in a moment' : 'Connection lost, reconnecting...'); });
     mp.on('reconnected', () => { M.pend = null; mpNote('Connected again', 2500); });
-    mp.on('shutdown', () => mpNote('The server is restarting, the match will end.'));
+    mp.on('shutdown', () => mpNote(mp.updating ? 'Server is updating, the match continues in a moment' : 'The server is restarting, the match will end.'));
     mp.on('replaced', () => mpOverlay('Open in another tab', 'This match is open in another tab or window.', { b1: ['Back to hub', () => { location.href = '../'; }] }));
     mp.on('match.presence', m => {
       if (!M.st || m.slot === M.st.you) return;
@@ -1388,6 +1388,10 @@
   resetStorm(); renderPanel();
   GameUI.init({
     assetSheet: true,
+    // behind a play hub with accounts: the running game follows the player, shared leaderboard (ui.js, account.v1.js)
+    online: { id: 'castle-storm', version: Number(String(S.VERSION).replace(/\D/g, '')) || 0, save: 'castlestorm-save', board: 'castlestorm-board',
+      filters: [{ id: 'difficulty', label: 'Difficulty' }], canWatch: code => !!S.decodeReplay(code),
+      detail: e => 'held ' + fmt(e.detail.t) + ', ' + e.filters.difficulty },
     title: 'Castle Storm', version: S.VERSION + ' \u00b7 castle storm', keyPrefix: 'castlestorm-',
     replayHint: 'Paste a replay code (' + S.CODE + '.\u2026)',
     restartHint: 'Reloads the app. The running game is kept.', quitKeepsGame: true, onQuit: () => saver && saver.now(), beforeWipe: () => saver && saver.stop(), calm: true,
